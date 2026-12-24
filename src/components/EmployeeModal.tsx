@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Mail, MapPin, Phone, Settings2, Shield, StickyNote, UserCheck } from 'lucide-react';
+import { Cake, Mail, MapPin, Phone, Settings2, Shield, StickyNote, UserCheck } from 'lucide-react';
 import { useApp } from '../core/appContext';
 import { EmployeeStatus } from '../core/types';
 import { Avatar, Button, Modal, StatusTag } from '../core/ui';
@@ -92,9 +92,18 @@ export function EmployeeModal() {
             <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 leading-snug">
               {emp.fullName}
             </h2>
-            {emp.callsign && (
-              <div className="text-xs font-medium text-indigo-600 dark:text-indigo-400">
-                Позивний: {emp.callsign}
+            {(emp.rank || emp.callsign) && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs font-medium">
+                {emp.rank && (
+                  <span className="text-slate-700 dark:text-slate-300">
+                    Звання: <strong className="font-semibold text-slate-900 dark:text-slate-100">{emp.rank}</strong>
+                  </span>
+                )}
+                {emp.callsign && (
+                  <span className="text-indigo-600 dark:text-indigo-400">
+                    Позивний: {emp.callsign}
+                  </span>
+                )}
               </div>
             )}
             <div className="text-sm text-slate-600 dark:text-slate-400">{emp.roleTitle || 'Співробітник'}</div>
@@ -144,6 +153,18 @@ export function EmployeeModal() {
               )}
             </div>
           </div>
+
+          {emp.birthDate && (
+            <div className="sm:col-span-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 p-3">
+              <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                <Cake className="h-3.5 w-3.5" />
+                День народження
+              </div>
+              <div className="mt-1 text-sm font-medium text-slate-900 dark:text-slate-100 tabular-nums">
+                {formatDateRu(emp.birthDate)}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Current assignment / today */}

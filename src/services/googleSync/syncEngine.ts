@@ -13,6 +13,7 @@ import { loadLocalDb, loadOutbox, saveLocalDb, saveOutbox } from '../../core/sto
 import { nowIso, uid } from '../../core/utils';
 import { MockSyncAdapter } from './mockAdapter';
 import { AppsScriptSyncAdapter } from './appsScriptAdapter';
+import { GoogleDriveSyncAdapter } from './driveAdapter';
 import { SyncAdapter } from './types';
 
 export class SyncEngine {
@@ -22,15 +23,22 @@ export class SyncEngine {
   private settings: AppSettings;
   private mockAdapter: MockSyncAdapter;
   private proxyAdapter: AppsScriptSyncAdapter;
+  private driveAdapter: GoogleDriveSyncAdapter;
   private lastSyncedAt: string | null = null;
   private lastError: string | null = null;
   private isSyncing = false;
   private pollTimer: number | null = null;
   private seedFactory: () => DatabaseState;
+  private onDriveWorkspace?: (info: { folderId: string; fileId: string }) => void;
 
-  constructor(settings: AppSettings, seedFactory: () => DatabaseState) {
+  constructor(
+    settings: AppSettings,
+    seedFactory: () => DatabaseState,
+    onDriveWorkspace?: (info: { folderId: string; fileId: string }) => void
+  ) {
     this.settings = settings;
     this.seedFactory = seedFactory;
+    this.onDriveWorkspace = onDriveWorkspace;
     this.db = loadLocalDb(seedFactory);
     this.outbox = loadOutbox();
     this.lastSyncedAt = nowIso();
@@ -41,11 +49,19 @@ export class SyncEngine {
       seedFactory,
     });
     this.proxyAdapter = new AppsScriptSyncAdapter(() => this.settings.appsScriptUrl);
+    this.driveAdapter = new GoogleDriveSyncAdapter({
+      getFolderName: () => this.settings.folderName,
+      getDriveFileId: () => this.settings.driveFileId ?? '',
+      getLocalDb: () => this.db,
+      onWorkspaceResolved: (info) => this.onDriveWorkspace?.(info),
+    });
     this.restartPolling();
   }
 
   private getAdapter(): SyncAdapter {
-    return this.settings.syncMode === 'apps_script' ? this.proxyAdapter : this.mockAdapter;
+    if (this.settings.syncMode === 'google_drive') return this.driveAdapter;
+    if (this.settings.syncMode === 'apps_script') return this.proxyAdapter;
+    return this.mockAdapter;
   }
 
   public getDatabase(): DatabaseState {
@@ -231,6 +247,117 @@ export class SyncEngine {
     return { ok: true, count: records.length };
   }
 
+  public deleteRecord(
+    sheet: SheetName,
+    id: string,
+    actorEmail: string
+  ): { ok: true } | { ok: false; error: string } {
+    if (sheet === 'AuditLog') {
+      return { ok: false, error: 'Журнал аудиту доступний лише для додавання' };
+    }
+    const list = this.db[sheet] as unknown as Array<Record<string, unknown>>;
+    const existingIdx = list.findIndex((item) => item.id === id);
+    if (existingIdx === -1) {
+      return { ok: false, error: 'Запис не знайдено' };
+    }
+    const previous = list[existingIdx];
+    const baseVersion = typeof previous.version === 'number' ? previous.version : 1;
+    list.splice(existingIdx, 1);
+
+    this.enqueue({
+      id: uid('op'),
+      sheet,
+      entityId: id,
+      opType: 'delete',
+      payload: { id },
+      previous,
+      baseVersion,
+      createdAt: nowIso(),
+      attempts: 0,
+    });
+
+    this.appendAuditInternal(actorEmail, sheet, id, 'delete', previous, null);
+    saveLocalDb(this.db);
+    eventBus.emit('data:changed', { sheet, ids: [id] });
+    this.emitState();
+
+    if (!this.settings.simulateOffline && this.settings.syncMode === 'mock') {
+      window.setTimeout(() => {
+        if (!this.isSyncing && this.outbox.length > 0 && !this.settings.simulateOffline) {
+          void this.syncNow();
+        }
+      }, 280);
+    }
+
+    return { ok: true };
+  }
+
+  public batchDelete(
+    sheet: SheetName,
+    ids: string[],
+    actorEmail: string
+  ): { ok: true; count: number } | { ok: false; error: string } {
+    if (sheet === 'AuditLog') {
+      return { ok: false, error: 'Журнал аудиту доступний лише для додавання' };
+    }
+    const uniqueIds = Array.from(new Set(ids));
+    if (uniqueIds.length === 0) {
+      return { ok: true, count: 0 };
+    }
+    const list = this.db[sheet] as unknown as Array<Record<string, unknown>>;
+    const removed: Array<Record<string, unknown>> = [];
+
+    for (const id of uniqueIds) {
+      const existingIdx = list.findIndex((item) => item.id === id);
+      if (existingIdx === -1) continue;
+      const previous = list[existingIdx];
+      const baseVersion = typeof previous.version === 'number' ? previous.version : 1;
+      list.splice(existingIdx, 1);
+      removed.push(previous);
+
+      this.enqueue({
+        id: uid('op'),
+        sheet,
+        entityId: id,
+        opType: 'delete',
+        payload: { id },
+        previous,
+        baseVersion,
+        createdAt: nowIso(),
+        attempts: 0,
+      });
+
+      if (uniqueIds.length <= 15) {
+        this.appendAuditInternal(actorEmail, sheet, id, 'delete', previous, null);
+      }
+    }
+
+    if (removed.length === 0) {
+      return { ok: true, count: 0 };
+    }
+
+    if (uniqueIds.length > 15) {
+      this.appendAuditInternal(
+        actorEmail,
+        sheet,
+        'batch',
+        'delete',
+        { count: removed.length, ids: removed.map((x) => x.id).slice(0, 20) },
+        null
+      );
+    }
+
+    saveLocalDb(this.db);
+    eventBus.emit('data:changed', { sheet, ids: removed.map((x) => String(x.id)) });
+    this.emitState();
+
+    if (!this.settings.simulateOffline && this.settings.syncMode === 'mock') {
+      window.setTimeout(() => void this.syncNow(), 300);
+    }
+
+    return { ok: true, count: removed.length };
+  }
+
   private appendAuditInternal(
     actorEmail: string,
     entityType: AuditLogEntry['entityType'],
@@ -336,10 +463,12 @@ export class SyncEngine {
       } else {
         const res = await adapter.pullAll();
         // Keep local data if pull succeeds in mock mode (avoid clobbering uncommitted edits)
-        if (this.settings.syncMode === 'apps_script') {
+        if (this.settings.syncMode === 'apps_script' || this.settings.syncMode === 'google_drive') {
           this.db = res.data;
           saveLocalDb(this.db);
-          eventBus.emit('data:changed', { sheet: 'Employees' });
+          (['Employees', 'Locations', 'Actions', 'DailyLogs', 'LocationAssignments', 'Shifts', 'Assets', 'Vacations', 'Dictionaries', 'RolePermissions', 'UsersRoles', 'AuditLog'] as SheetName[]).forEach(
+            (s) => eventBus.emit('data:changed', { sheet: s })
+          );
         }
         this.lastSyncedAt = res.serverTime;
       }
@@ -446,6 +575,21 @@ export class SyncEngine {
         'admin@staffsystem.local'
       );
     }
+  }
+
+  public replaceDatabase(nextDb: DatabaseState): void {
+    this.db = nextDb;
+    this.outbox = [];
+    this.conflicts = [];
+    this.lastError = null;
+    this.lastSyncedAt = nowIso();
+    saveLocalDb(nextDb);
+    saveOutbox([]);
+    this.mockAdapter.resetRemote(nextDb);
+    (['Employees', 'Locations', 'Actions', 'DailyLogs', 'LocationAssignments', 'Shifts', 'Assets', 'Vacations', 'Dictionaries', 'RolePermissions', 'UsersRoles', 'AuditLog'] as SheetName[]).forEach(
+      (s) => eventBus.emit('data:changed', { sheet: s })
+    );
+    this.emitState();
   }
 
   public resetAllDemoData(): void {

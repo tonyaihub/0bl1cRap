@@ -2,8 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { CalendarCheck2, MapPin } from 'lucide-react';
 import { useApp } from '../core/appContext';
 import { DailyLog, Shift } from '../core/types';
-import { Button, Field, Input, Modal, Select, Textarea } from '../core/ui';
-import { ACTION_COLOR_STYLES, cn, formatDateRu, formatShortName, nowIso, parseCsvIds, todayIso, uid } from '../core/utils';
+import { Button, Field, Input, Modal, Select } from '../core/ui';
+import { formatDateRu, formatShortName, nowIso, parseCsvIds, todayIso, uid } from '../core/utils';
 
 export function DailyShiftModal({
   open,
@@ -14,6 +14,10 @@ export function DailyShiftModal({
 }) {
   const { db, session, upsertRecord, pushToast } = useApp();
   const today = todayIso();
+
+  const [selectedDate, setSelectedDate] = useState<string>(today);
+  const [selectedActionId, setSelectedActionId] = useState<string>('');
+  const [selectedLocationId, setSelectedLocationId] = useState<string>('');
 
   const activeActions = useMemo(
     () => db.Actions.filter((a) => !a.isArchived && a.isActive),
@@ -29,84 +33,84 @@ export function DailyShiftModal({
     });
   }, [db.Locations, session.allowedLocationIds]);
 
-  const existingToday = useMemo(
+  const existingShift = useMemo(
     () =>
       db.Shifts.find(
-        (s) => !s.isArchived && s.employeeId === session.employeeId && s.date === today
+        (s) => !s.isArchived && s.employeeId === session.employeeId && s.date === selectedDate
       ) ?? null,
-    [db.Shifts, session.employeeId, today]
+    [db.Shifts, session.employeeId, selectedDate]
   );
 
-  const existingLogToday = useMemo(
+  const existingLog = useMemo(
     () =>
       db.DailyLogs.find(
-        (dl) => !dl.isArchived && dl.employeeId === session.employeeId && dl.date === today
+        (dl) => !dl.isArchived && dl.employeeId === session.employeeId && dl.date === selectedDate
       ) ?? null,
-    [db.DailyLogs, session.employeeId, today]
+    [db.DailyLogs, session.employeeId, selectedDate]
   );
 
-  const activeAssignmentToday = useMemo(
+  const activeAssignment = useMemo(
     () =>
       db.LocationAssignments.find(
         (la) =>
           !la.isArchived &&
           la.employeeId === session.employeeId &&
           la.status !== 'completed' &&
-          la.startDate <= today &&
-          (!la.endDate || la.endDate >= today)
+          la.startDate <= selectedDate &&
+          (!la.endDate || la.endDate >= selectedDate)
       ) ?? null,
-    [db.LocationAssignments, session.employeeId, today]
+    [db.LocationAssignments, session.employeeId, selectedDate]
   );
 
-  const [selectedActionId, setSelectedActionId] = useState<string>('');
-  const [selectedLocationId, setSelectedLocationId] = useState<string>('');
-  const [plannedHours, setPlannedHours] = useState<number>(8);
-  const [note, setNote] = useState('');
+  useEffect(() => {
+    if (open) {
+      setSelectedDate(today);
+    }
+  }, [open, today]);
 
   useEffect(() => {
     if (!open) return;
-    if (existingToday) {
-      const matched = activeActions.find((a) => a.id === existingToday.shiftType);
-      setSelectedActionId(matched?.id ?? activeActions[0]?.id ?? existingToday.shiftType);
-      setPlannedHours(existingToday.plannedHours);
-      setNote(existingToday.note);
+    if (existingShift) {
+      const matched = activeActions.find((a) => a.id === existingShift.shiftType);
+      setSelectedActionId(matched?.id ?? activeActions[0]?.id ?? existingShift.shiftType);
+      setSelectedLocationId(
+        existingShift.locationId ?? existingLog?.locationId ?? activeAssignment?.locationId ?? ''
+      );
     } else {
-      const first = activeActions[0];
-      setSelectedActionId(first?.id ?? '');
-      setPlannedHours(8);
-      setNote('');
+      setSelectedActionId(activeActions[0]?.id ?? '');
+      setSelectedLocationId(existingLog?.locationId ?? activeAssignment?.locationId ?? '');
     }
-    setSelectedLocationId(
-      existingLogToday?.locationId ??
-        activeAssignmentToday?.locationId ??
-        availableLocations[0]?.id ??
-        ''
-    );
-  }, [open, existingToday, existingLogToday, activeAssignmentToday, availableLocations, activeActions]);
+  }, [open, selectedDate, existingShift, existingLog, activeAssignment, activeActions]);
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    const hours = Math.max(0, Math.min(24, Number(plannedHours) || 0));
+    if (!selectedDate) {
+      pushToast('error', 'Оберіть дату');
+      return;
+    }
+    if (!selectedActionId) {
+      pushToast('error', 'Оберіть вид виконуваної дії');
+      return;
+    }
 
-    const shiftRecord: Shift = existingToday
+    const shiftRecord: Shift = existingShift
       ? {
-          ...existingToday,
+          ...existingShift,
+          date: selectedDate,
           shiftType: selectedActionId,
-          plannedHours: hours,
           status: 'confirmed',
           locationId: selectedLocationId,
-          note,
         }
       : {
           id: uid('sh'),
           employeeId: session.employeeId,
-          date: today,
+          date: selectedDate,
           shiftType: selectedActionId,
-          plannedHours: hours,
+          plannedHours: 8,
           actualHours: 0,
           status: 'confirmed',
           locationId: selectedLocationId,
-          note,
+          note: '',
           version: 1,
           updatedAt: nowIso(),
           updatedBy: session.email,
@@ -123,25 +127,24 @@ export function DailyShiftModal({
         db.Actions.find((a) => !a.isArchived);
 
       if (chosenAction) {
-        const logRecord: DailyLog = existingLogToday
+        const logRecord: DailyLog = existingLog
           ? {
-              ...existingLogToday,
+              ...existingLog,
+              date: selectedDate,
               locationId: selectedLocationId,
               actionId: chosenAction.id,
-              hours: hours || existingLogToday.hours,
-              comment: note || existingLogToday.comment,
             }
           : {
               id: uid('dl'),
-              date: today,
+              date: selectedDate,
               employeeId: session.employeeId,
               locationId: selectedLocationId,
               actionId: chosenAction.id,
               startTime: '09:00',
               endTime: '17:00',
-              hours,
+              hours: 8,
               status: 'in_progress',
-              comment: note,
+              comment: '',
               version: 1,
               updatedAt: nowIso(),
               updatedBy: session.email,
@@ -151,7 +154,7 @@ export function DailyShiftModal({
       }
     }
 
-    pushToast('success', 'Зайнятість та локацію на сьогодні збережено');
+    pushToast('success', `Зайнятість на ${formatDateRu(selectedDate)} збережено`);
     onDone();
   };
 
@@ -160,43 +163,27 @@ export function DailyShiftModal({
       open={open}
       onClose={onDone}
       title="Зайнятість на сьогодні"
-      subtitle={`${formatDateRu(today)} · ${formatShortName(session.fullName)}`}
+      subtitle={formatShortName(session.fullName)}
       size="md"
     >
       <form onSubmit={handleSave} className="space-y-4">
         <div className="flex items-start gap-3 rounded-xl border border-indigo-500/25 bg-indigo-500/5 p-3 text-xs text-slate-700 dark:text-slate-300">
           <CalendarCheck2 className="mt-0.5 h-4 w-4 shrink-0 text-indigo-500" />
           <span>
-            {existingToday
-              ? 'На сьогодні вже є запис. Ви можете підтвердити або змінити вид робіт та локацію.'
-              : 'Оберіть дію / вид робіт та локацію на сьогодні — дані одразу відобразяться в графіку та на дашборді.'}
+            {existingShift
+              ? `На ${formatDateRu(selectedDate)} вже є запис. Ви можете підтвердити або змінити локацію та вид дії.`
+              : 'Вкажіть дату, за потреби оберіть локацію та вид виконуваної дії — дані одразу відобразяться в графіку та на дашборді.'}
           </span>
         </div>
 
-        <div className="space-y-2">
-          <div className="text-xs font-medium text-slate-600 dark:text-slate-300">Дія / Вид робіт</div>
-          <div className="flex flex-wrap gap-2">
-            {activeActions.map((act) => {
-              const selected = selectedActionId === act.id;
-              const cls = ACTION_COLOR_STYLES[act.color] ?? ACTION_COLOR_STYLES.slate;
-              return (
-                <button
-                  key={act.id}
-                  type="button"
-                  onClick={() => setSelectedActionId(act.id)}
-                  className={cn(
-                    'rounded-md border px-2.5 py-1.5 text-xs font-medium transition-all cursor-pointer whitespace-nowrap',
-                    selected
-                      ? cn(cls, 'ring-2 ring-indigo-500/60 font-semibold')
-                      : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/50 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700'
-                  )}
-                >
-                  {act.name}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        <Field label="Дата" required>
+          <Input
+            type="date"
+            value={selectedDate}
+            onChange={(e) => setSelectedDate(e.target.value)}
+            required
+          />
+        </Field>
 
         <Field label="Локація">
           <div className="relative">
@@ -216,26 +203,22 @@ export function DailyShiftModal({
           </div>
         </Field>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Field label="Тривалість (год)">
-            <Input
-              type="number"
-              min={0}
-              max={24}
-              step={0.5}
-              value={plannedHours}
-              onChange={(e) => setPlannedHours(Number(e.target.value))}
-            />
-          </Field>
-          <Field label="Примітка">
-            <Textarea
-              rows={1}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="Коментар (необов'язково)"
-            />
-          </Field>
-        </div>
+        <Field label="Вид виконуваної дії" required>
+          <Select
+            value={selectedActionId}
+            onChange={(e) => setSelectedActionId(e.target.value)}
+            required
+          >
+            <option value="" disabled>
+              Оберіть дію...
+            </option>
+            {activeActions.map((act) => (
+              <option key={act.id} value={act.id}>
+                {act.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
 
         <div className="flex items-center justify-end gap-2 pt-2">
           <Button type="button" variant="secondary" onClick={onDone}>

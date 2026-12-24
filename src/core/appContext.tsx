@@ -5,6 +5,8 @@ import {
   DatabaseState,
   ModuleKey,
   OutboxOp,
+  ProjectSheetKey,
+  ProjectSheetsConfig,
   SheetName,
   SyncState,
   ToastMessage,
@@ -16,6 +18,7 @@ import { SyncEngine } from '../services/googleSync/syncEngine';
 import { eventBus } from './eventBus';
 import { EffectivePermission, getModulePermission } from './permissions';
 import { formatShortName, uid } from './utils';
+import type { User } from 'firebase/auth';
 import {
   authenticate,
   findCredentialByEmployeeId,
@@ -23,6 +26,27 @@ import {
   registerFirstAdmin,
   updateOwnCredentials,
 } from './auth';
+import {
+  clearAccessToken,
+  getAccessToken,
+  googleSignIn,
+  googleSignOut,
+  initGoogleAuth,
+} from '../services/googleSync/googleAuth';
+import { GoogleAuthExpiredError } from '../services/googleSync/googleDriveService';
+import {
+  pushProjectSheet,
+  SHEET_TO_PROJECT_KEY,
+} from '../services/googleSync/projectSheetsStore';
+
+const FALLBACK_PROJECT_SHEETS: ProjectSheetsConfig = {
+  folderName: 'project',
+  folderId: '',
+  autoSync: true,
+  sheetIds: {},
+  sheetUrls: {},
+  sheetTabTitles: {},
+};
 
 interface AppContextValue {
   db: DatabaseState;
@@ -60,6 +84,16 @@ interface AppContextValue {
     sheet: SheetName,
     records: T[]
   ) => { ok: true; count: number } | { ok: false; error: string };
+  deleteRecord: (sheet: SheetName, id: string) => { ok: true } | { ok: false; error: string };
+  batchDeleteRecords: (sheet: SheetName, ids: string[]) => { ok: true; count: number } | { ok: false; error: string };
+  replaceDatabase: (nextDb: DatabaseState) => void;
+  googleUser: User | null;
+  googleToken: string | null;
+  googleAuthChecking: boolean;
+  googleAuthLoading: boolean;
+  connectGoogleDrive: () => Promise<{ ok: true; user: User; token: string } | { ok: false; error: string }>;
+  disconnectGoogleDrive: () => Promise<void>;
+  clearGoogleSession: () => void;
   syncNow: () => Promise<void>;
   resolveConflict: (conflictId: string, resolution: 'keep_local' | 'accept_remote') => Promise<void>;
   simulateConflict: () => void;
@@ -79,9 +113,30 @@ const AppContext = createContext<AppContextValue | null>(null);
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
   const engineRef = useRef<SyncEngine | null>(null);
+  const [googleUser, setGoogleUser] = useState<User | null>(null);
+  const [googleToken, setGoogleToken] = useState<string | null>(null);
+  const [googleAuthChecking, setGoogleAuthChecking] = useState<boolean>(true);
+  const [googleAuthLoading, setGoogleAuthLoading] = useState<boolean>(false);
+  const settingsRef = useRef<AppSettings>(settings);
+  const suppressAutoPushRef = useRef<boolean>(false);
+  const pendingProjectKeysRef = useRef<Set<ProjectSheetKey>>(new Set());
+  const autoPushTimerRef = useRef<number | null>(null);
+  const autoPushInFlightRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
 
   if (!engineRef.current) {
-    engineRef.current = new SyncEngine(settings, createSeedDatabase);
+    engineRef.current = new SyncEngine(settings, createSeedDatabase, ({ folderId, fileId }) => {
+      setSettings((prev) => {
+        if (prev.folderId === folderId && prev.driveFileId === fileId) return prev;
+        const next: AppSettings = { ...prev, folderId, driveFileId: fileId };
+        saveSettings(next);
+        engineRef.current?.updateSettings(next);
+        return next;
+      });
+    });
   }
 
   const [dbVersion, setDbVersion] = useState(0);
@@ -104,7 +159,98 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const engine = engineRef.current!;
-    const offData = eventBus.on('data:changed', () => setDbVersion((v) => v + 1));
+
+    const flushAutoPush = async () => {
+      if (autoPushInFlightRef.current) {
+        if (pendingProjectKeysRef.current.size > 0 && autoPushTimerRef.current === null) {
+          autoPushTimerRef.current = window.setTimeout(() => {
+            autoPushTimerRef.current = null;
+            void flushAutoPush();
+          }, 900);
+        }
+        return;
+      }
+
+      const token = getAccessToken();
+      const ps = settingsRef.current.projectSheets ?? FALLBACK_PROJECT_SHEETS;
+      if (!token || !ps.autoSync) {
+        pendingProjectKeysRef.current.clear();
+        return;
+      }
+
+      const keys = Array.from(pendingProjectKeysRef.current);
+      pendingProjectKeysRef.current.clear();
+      if (keys.length === 0) return;
+
+      autoPushInFlightRef.current = true;
+      const updatedTabs: Partial<Record<ProjectSheetKey, string>> = {};
+      let syncedAny = false;
+      try {
+        for (const key of keys) {
+          if (!ps.sheetIds[key]) continue;
+          const res = await pushProjectSheet(token, key, engine.getDatabase(), {
+            ...ps,
+            sheetTabTitles: { ...ps.sheetTabTitles, ...updatedTabs },
+          });
+          updatedTabs[key] = res.tabTitle;
+          syncedAny = true;
+        }
+        if (syncedAny) {
+          setSettings((prev) => {
+            const prevPs = prev.projectSheets ?? FALLBACK_PROJECT_SHEETS;
+            const next: AppSettings = {
+              ...prev,
+              projectSheets: {
+                ...prevPs,
+                sheetTabTitles: { ...prevPs.sheetTabTitles, ...updatedTabs },
+                lastSyncedAt: new Date().toISOString(),
+              },
+            };
+            saveSettings(next);
+            engineRef.current?.updateSettings(next);
+            return next;
+          });
+        }
+      } catch (err) {
+        if (err instanceof GoogleAuthExpiredError) {
+          clearAccessToken();
+          setGoogleUser(null);
+          setGoogleToken(null);
+          eventBus.emit('toast:push', {
+            id: uid('toast'),
+            type: 'warning',
+            message: 'Сесія Google завершилася. Увійдіть повторно для автосинхронізації таблиць.',
+          });
+        }
+      } finally {
+        autoPushInFlightRef.current = false;
+        if (pendingProjectKeysRef.current.size > 0 && autoPushTimerRef.current === null) {
+          autoPushTimerRef.current = window.setTimeout(() => {
+            autoPushTimerRef.current = null;
+            void flushAutoPush();
+          }, 900);
+        }
+      }
+    };
+
+    const offData = eventBus.on('data:changed', ({ sheet }) => {
+      setDbVersion((v) => v + 1);
+      if (suppressAutoPushRef.current) return;
+      const projectKey = SHEET_TO_PROJECT_KEY[sheet as SheetName];
+      if (!projectKey) return;
+      const token = getAccessToken();
+      const ps = settingsRef.current.projectSheets ?? FALLBACK_PROJECT_SHEETS;
+      if (!token || !ps.autoSync || !ps.sheetIds[projectKey]) return;
+
+      pendingProjectKeysRef.current.add(projectKey);
+      if (autoPushTimerRef.current !== null) {
+        window.clearTimeout(autoPushTimerRef.current);
+      }
+      autoPushTimerRef.current = window.setTimeout(() => {
+        autoPushTimerRef.current = null;
+        void flushAutoPush();
+      }, 900);
+    });
     const offSync = eventBus.on('sync:state', (st) => setSyncState(st));
     const offToast = eventBus.on('toast:push', (toast) => {
       setToasts((prev) => [...prev.slice(-3), toast]);
@@ -115,12 +261,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const offNav = eventBus.on('navigate', ({ route }) => setActiveRoute(route));
 
     return () => {
+      if (autoPushTimerRef.current !== null) {
+        window.clearTimeout(autoPushTimerRef.current);
+        autoPushTimerRef.current = null;
+      }
       offData();
       offSync();
       offToast();
       offNav();
       engine.dispose();
     };
+  }, []);
+
+  useEffect(() => {
+    const unsubscribe = initGoogleAuth(
+      (user, token) => {
+        setGoogleUser(user);
+        setGoogleToken(token);
+        setGoogleAuthChecking(false);
+      },
+      () => {
+        setGoogleUser(null);
+        setGoogleToken(null);
+        setGoogleAuthChecking(false);
+      }
+    );
+    return unsubscribe;
   }, []);
 
   // Re-read reference cleanly on each dbVersion tick
@@ -236,6 +402,82 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     },
     [session.email, pushToast]
   );
+
+  const deleteRecord = useCallback(
+    (sheet: SheetName, id: string) => {
+      const res = engineRef.current!.deleteRecord(sheet, id, session.email);
+      if (!res.ok) {
+        pushToast('error', `Помилка видалення: ${res.error}`);
+      }
+      return res;
+    },
+    [session.email, pushToast]
+  );
+
+  const batchDeleteRecords = useCallback(
+    (sheet: SheetName, ids: string[]) => {
+      const res = engineRef.current!.batchDelete(sheet, ids, session.email);
+      if (!res.ok) {
+        pushToast('error', `Помилка пакетного видалення: ${res.error}`);
+      }
+      return res;
+    },
+    [session.email, pushToast]
+  );
+
+  const replaceDatabase = useCallback((nextDb: DatabaseState) => {
+    suppressAutoPushRef.current = true;
+    pendingProjectKeysRef.current.clear();
+    if (autoPushTimerRef.current !== null) {
+      window.clearTimeout(autoPushTimerRef.current);
+      autoPushTimerRef.current = null;
+    }
+    try {
+      engineRef.current!.replaceDatabase(nextDb);
+    } finally {
+      window.setTimeout(() => {
+        suppressAutoPushRef.current = false;
+      }, 200);
+    }
+  }, []);
+
+  const connectGoogleDrive = useCallback(async () => {
+    setGoogleAuthLoading(true);
+    try {
+      const { user, accessToken } = await googleSignIn();
+      setGoogleUser(user);
+      setGoogleToken(accessToken);
+      return { ok: true as const, user, token: accessToken };
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : 'Не вдалося виконати вхід через Google. Дозвольте спливаючі вікна та спробуйте ще раз.';
+      return { ok: false as const, error: message };
+    } finally {
+      setGoogleAuthLoading(false);
+    }
+  }, []);
+
+  const clearGoogleSession = useCallback(() => {
+    clearAccessToken();
+    setGoogleUser(null);
+    setGoogleToken(null);
+  }, []);
+
+  const disconnectGoogleDrive = useCallback(async () => {
+    await googleSignOut();
+    setGoogleUser(null);
+    setGoogleToken(null);
+    setSettings((prev) => {
+      if (prev.syncMode !== 'google_drive') return prev;
+      const next: AppSettings = { ...prev, syncMode: 'mock' };
+      saveSettings(next);
+      engineRef.current?.updateSettings(next);
+      return next;
+    });
+    pushToast('info', 'Google Drive відключено');
+  }, [pushToast]);
 
   const syncNow = useCallback(() => engineRef.current!.syncNow(), []);
   const resolveConflict = useCallback(
@@ -366,6 +608,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     can,
     upsertRecord,
     batchUpsertRecords,
+    deleteRecord,
+    batchDeleteRecords,
+    replaceDatabase,
+    googleUser,
+    googleToken,
+    googleAuthChecking,
+    googleAuthLoading,
+    connectGoogleDrive,
+    disconnectGoogleDrive,
+    clearGoogleSession,
     syncNow,
     resolveConflict,
     simulateConflict,

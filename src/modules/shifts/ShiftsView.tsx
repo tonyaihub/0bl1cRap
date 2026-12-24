@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Download, MapPin, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, MapPin, Plus, Trash2 } from 'lucide-react';
 import { Shift } from '../../core/types';
 import { useApp } from '../../core/appContext';
 import { canAccessEmployeeByScope } from '../../core/permissions';
 import { exportToCsv } from '../../core/csv';
 import { getShiftDefinitions } from '../../core/shiftTypes';
-import { Avatar, Button, Card, Field, Input, Modal, Select, Textarea } from '../../core/ui';
+import { Avatar, Button, Card, ConfirmDialog, Field, Input, Modal, Select, Textarea } from '../../core/ui';
 import { ACTION_COLOR_STYLES, addDaysIso, cn, formatDateRu, formatShortName, nowIso, todayIso, uid } from '../../core/utils';
 
 type TimelineScale = 'month' | 'quarter' | 'year';
@@ -79,7 +79,7 @@ function shiftAnchor(anchorIso: string, scale: TimelineScale, dir: -1 | 1): stri
 }
 
 export function ShiftsView() {
-  const { db, session, can, upsertRecord, pushToast, getEmployeeName, getLocationName, openEmployeeModal } = useApp();
+  const { db, session, can, upsertRecord, deleteRecord, pushToast, getEmployeeName, getLocationName, openEmployeeModal } = useApp();
   const perm = can('Shifts');
   const today = todayIso();
   const allLocIds = useMemo(() => db.Locations.map((l) => l.id), [db.Locations]);
@@ -88,6 +88,7 @@ export function ShiftsView() {
   const [anchorDate, setAnchorDate] = useState<string>(today);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Partial<Shift> | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Shift | null>(null);
 
   const windowInfo = useMemo(() => {
     const range = getWindowRange(anchorDate, scale);
@@ -302,6 +303,15 @@ export function ShiftsView() {
       pushToast('success', 'Зайнятість збережено');
       setModalOpen(false);
     }
+  };
+
+  const confirmDeleteShift = () => {
+    if (!deleteTarget) return;
+    const res = deleteRecord('Shifts', deleteTarget.id);
+    if (res.ok) {
+      pushToast('success', 'Запис зайнятості видалено');
+    }
+    setDeleteTarget(null);
   };
 
   const handleExport = () => {
@@ -814,16 +824,51 @@ export function ShiftsView() {
           <Field label="Примітка">
             <Textarea rows={2} value={editing?.note ?? ''} onChange={(e) => setEditing({ ...editing, note: e.target.value })} />
           </Field>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>
-              Скасувати
-            </Button>
-            <Button type="submit" variant="primary">
-              Зберегти
-            </Button>
+          <div className="flex items-center justify-between gap-2 pt-2">
+            <div>
+              {editing?.id && (perm.canArchive || perm.canEdit) && (
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  onClick={() => {
+                    const existing = db.Shifts.find((s) => s.id === editing.id);
+                    if (existing) {
+                      setModalOpen(false);
+                      setDeleteTarget(existing);
+                    }
+                  }}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Видалити
+                </Button>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>
+                Скасувати
+              </Button>
+              <Button type="submit" variant="primary">
+                Зберегти
+              </Button>
+            </div>
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Видалити запис зайнятості?"
+        message={
+          deleteTarget
+            ? `Зайнятість ${getEmployeeName(deleteTarget.employeeId)} за ${formatDateRu(deleteTarget.date)} (${getShiftMeta(deleteTarget.shiftType).label}) буде видалено.`
+            : ''
+        }
+        confirmLabel="Видалити"
+        danger
+        onConfirm={confirmDeleteShift}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

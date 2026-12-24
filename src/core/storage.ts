@@ -11,6 +11,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   folderName: 'StaffSystem_Data',
   folderId: 'local-folder-StaffSystem_Data',
   spreadsheetId: 'local-sheet-StaffSystem_Master',
+  driveFileId: '',
   appsScriptUrl: '',
   pollingIntervalSec: 30,
   simulatedLatencyMs: 320,
@@ -29,6 +30,14 @@ export const DEFAULT_SETTINGS: AppSettings = {
   columnMappings: {},
   locale: 'uk',
   theme: 'dark',
+  projectSheets: {
+    folderName: 'project',
+    folderId: '',
+    autoSync: true,
+    sheetIds: {},
+    sheetUrls: {},
+    sheetTabTitles: {},
+  },
 };
 
 export function loadLocalDb(fallback: () => DatabaseState): DatabaseState {

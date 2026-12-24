@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { MapPin, UserPlus, Calendar, Plus, CheckCircle2 } from 'lucide-react';
+import { MapPin, UserPlus, Calendar, Plus, CheckCircle2, Trash2 } from 'lucide-react';
 import { LocationAssignment, LocationItem } from '../../core/types';
 import { useApp } from '../../core/appContext';
-import { Avatar, Button, Drawer, Field, Input, Select, StatusTag, Textarea } from '../../core/ui';
+import { Avatar, Button, ConfirmDialog, Drawer, Field, Input, Select, StatusTag, Textarea } from '../../core/ui';
 import { ACTION_COLOR_STYLES, cn, formatDateRu, formatShortName, nowIso, parseCsvIds, todayIso, uid } from '../../core/utils';
 
 const LOCATION_TYPE_LABELS: Record<LocationItem['type'], string> = {
@@ -39,10 +39,11 @@ export function LocationDrawer({
   location: LocationItem | null;
   onClose: () => void;
 }) {
-  const { db, can, upsertRecord, pushToast, getEmployeeName, openEmployeeModal, session } = useApp();
+  const { db, can, upsertRecord, deleteRecord, pushToast, getEmployeeName, openEmployeeModal, session } = useApp();
   const [filter, setFilter] = useState<'active' | 'planned' | 'completed' | 'all'>('active');
   const [assignOpen, setAssignOpen] = useState(false);
   const [editingAssignment, setEditingAssignment] = useState<LocationAssignment | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<LocationAssignment | null>(null);
 
   const [formEmpId, setFormEmpId] = useState('');
   const [formRoleOrAction, setFormRoleOrAction] = useState('');
@@ -205,6 +206,19 @@ export function LocationDrawer({
       pushToast('success', editingAssignment ? 'Період призначення оновлено' : 'Співробітника призначено на локацію');
       setAssignOpen(false);
     }
+  };
+
+  const confirmDeleteAssignment = () => {
+    if (!deleteTarget) return;
+    const res = deleteRecord('LocationAssignments', deleteTarget.id);
+    if (res.ok) {
+      pushToast('success', 'Призначення видалено');
+      if (editingAssignment?.id === deleteTarget.id) {
+        setAssignOpen(false);
+        setEditingAssignment(null);
+      }
+    }
+    setDeleteTarget(null);
   };
 
   return (
@@ -439,9 +453,19 @@ export function LocationDrawer({
                         {canEditAssign && (
                           <td className="px-4 py-3 text-right">
                             {p.assignment ? (
-                              <Button variant="ghost" size="sm" onClick={() => openEditForm(p.assignment!)}>
-                                Змінити
-                              </Button>
+                              <div className="inline-flex items-center gap-1">
+                                <Button variant="ghost" size="sm" onClick={() => openEditForm(p.assignment!)}>
+                                  Змінити
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => setDeleteTarget(p.assignment!)}
+                                  title="Видалити призначення"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5 text-rose-500" />
+                                </Button>
+                              </div>
                             ) : (
                               <Button
                                 variant="ghost"
@@ -472,6 +496,20 @@ export function LocationDrawer({
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Видалити призначення?"
+        message={
+          deleteTarget
+            ? `Призначення співробітника ${getEmployeeName(deleteTarget.employeeId)} на цю локацію буде видалено.`
+            : ''
+        }
+        confirmLabel="Видалити"
+        danger
+        onConfirm={confirmDeleteAssignment}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </Drawer>
   );
 }

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Eye, EyeOff, Lock, Mail, Moon, ShieldCheck, Sun } from 'lucide-react';
+import { Eye, EyeOff, Lock, Mail, Moon, SatelliteDish, Sun } from 'lucide-react';
 import { useApp } from '../core/appContext';
 import { Button, Card, Field, Input } from '../core/ui';
 
@@ -53,10 +53,10 @@ export function LoginView() {
       <div className="w-full max-w-md space-y-6">
         <div className="text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-indigo-500/30 bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
-            <ShieldCheck className="h-6 w-6" />
+            <SatelliteDish className="h-6 w-6" />
           </div>
           <h1 className="mt-4 font-display text-2xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100">
-            StaffSystem
+            ec0.si5
           </h1>
           <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
             {isSetupMode

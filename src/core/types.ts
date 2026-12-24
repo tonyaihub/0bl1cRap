@@ -46,7 +46,9 @@ export type EmployeeStatus = 'active' | 'vacation' | 'sick' | 'business_trip' | 
 export interface Employee extends BaseEntity {
   code: string;
   fullName: string;
+  rank?: string;
   callsign?: string;
+  birthDate?: string;
   email: string;
   phone: string;
   departmentId: string;
@@ -121,7 +123,7 @@ export interface AuditLogEntry {
   actorEmail: string;
   entityType: SheetName | 'Settings' | 'Sync';
   entityId: string;
-  action: 'create' | 'update' | 'archive' | 'restore' | 'batch_update' | 'conflict_resolved' | 'sync';
+  action: 'create' | 'update' | 'archive' | 'restore' | 'delete' | 'batch_update' | 'conflict_resolved' | 'sync';
   beforeJson: string;
   afterJson: string;
 }
@@ -227,7 +229,7 @@ export interface ModuleManifest {
   defaultEnabled: boolean;
 }
 
-export type SyncMode = 'mock' | 'apps_script';
+export type SyncMode = 'mock' | 'apps_script' | 'google_drive';
 
 export type SyncStatusType = 'synced' | 'syncing' | 'queued' | 'error';
 
@@ -235,7 +237,7 @@ export interface OutboxOp {
   id: string;
   sheet: SheetName;
   entityId: string;
-  opType: 'upsert' | 'archive' | 'append';
+  opType: 'upsert' | 'archive' | 'append' | 'delete';
   payload: Record<string, unknown>;
   previous?: Record<string, unknown> | null;
   baseVersion: number;
@@ -262,11 +264,24 @@ export interface SyncState {
   conflicts: ConflictItem[];
 }
 
+export type ProjectSheetKey = 'users' | 'maino' | 'vacation' | 'work' | 'loc';
+
+export interface ProjectSheetsConfig {
+  folderName: string;
+  folderId: string;
+  autoSync: boolean;
+  sheetIds: Partial<Record<ProjectSheetKey, string>>;
+  sheetUrls: Partial<Record<ProjectSheetKey, string>>;
+  sheetTabTitles: Partial<Record<ProjectSheetKey, string>>;
+  lastSyncedAt?: string;
+}
+
 export interface AppSettings {
   syncMode: SyncMode;
   folderName: string;
   folderId: string;
   spreadsheetId: string;
+  driveFileId?: string;
   appsScriptUrl: string;
   pollingIntervalSec: number;
   simulatedLatencyMs: number;
@@ -275,6 +290,7 @@ export interface AppSettings {
   columnMappings: Partial<Record<SheetName, Record<string, string>>>;
   locale: Locale;
   theme: ThemeMode;
+  projectSheets?: ProjectSheetsConfig;
 }
 
 export interface CurrentSession {

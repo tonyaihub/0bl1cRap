@@ -13,7 +13,9 @@ export const employeeSchema = z.object({
   ...baseFields,
   code: z.string().optional(),
   fullName: z.string().min(2, 'Введіть ПІБ'),
+  rank: z.string().optional(),
   callsign: z.string().optional(),
+  birthDate: z.string().optional(),
   email: z.string().email('Некоректний email').or(z.literal('')),
   phone: z.string(),
   departmentId: z.string(),
@@ -188,7 +190,7 @@ export const SHEET_SCHEMAS: Record<SheetName, z.ZodTypeAny> = {
 };
 
 export const SHEET_COLUMNS: Record<SheetName, string[]> = {
-  Employees: ['id', 'code', 'fullName', 'callsign', 'email', 'phone', 'departmentId', 'roleTitle', 'managerId', 'status', 'hireDate', 'tags', 'notes', 'allowedLocationIds', 'pinCode', 'version', 'updatedAt', 'updatedBy', 'isArchived'],
+  Employees: ['id', 'code', 'fullName', 'rank', 'callsign', 'birthDate', 'email', 'phone', 'departmentId', 'roleTitle', 'managerId', 'status', 'hireDate', 'tags', 'notes', 'allowedLocationIds', 'pinCode', 'version', 'updatedAt', 'updatedBy', 'isArchived'],
   Shifts: ['id', 'employeeId', 'date', 'shiftType', 'plannedHours', 'actualHours', 'status', 'locationId', 'note', 'version', 'updatedAt', 'updatedBy', 'isArchived'],
   Assets: ['id', 'employeeId', 'assetName', 'category', 'serialNumber', 'assignedAt', 'returnedAt', 'condition', 'status', 'version', 'updatedAt', 'updatedBy', 'isArchived'],
   Vacations: ['id', 'employeeId', 'vacationType', 'startDate', 'endDate', 'daysCount', 'status', 'note', 'version', 'updatedAt', 'updatedBy', 'isArchived'],

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Archive, Download, Plus, Search, Pencil } from 'lucide-react';
+import { Download, Plus, Search, Pencil, Trash2 } from 'lucide-react';
 import { Employee, EmployeeStatus } from '../../core/types';
 import { useApp } from '../../core/appContext';
 import { canAccessEmployeeByScope } from '../../core/permissions';
@@ -23,9 +23,8 @@ export function EmployeesView() {
     can,
     upsertRecord,
     batchUpsertRecords,
+    batchDeleteRecords,
     pushToast,
-    getLocationName,
-    getActionName,
     setProfileModalOpen,
   } = useApp();
   const perm = can('Employees');
@@ -37,7 +36,7 @@ export function EmployeesView() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   const [detailEmpId, setDetailEmpId] = useState<string | null>(null);
-  const [detailTab, setDetailTab] = useState<'profile' | 'logs' | 'shifts' | 'assets'>('profile');
+  const [detailTab, setDetailTab] = useState<'profile' | 'shifts' | 'assets'>('profile');
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Employee | null>(null);
@@ -57,6 +56,7 @@ export function EmployeesView() {
       if (!q) return true;
       return (
         e.fullName.toLowerCase().includes(q) ||
+        (e.rank ?? '').toLowerCase().includes(q) ||
         (e.callsign ?? '').toLowerCase().includes(q) ||
         e.roleTitle.toLowerCase().includes(q)
       );
@@ -70,7 +70,9 @@ export function EmployeesView() {
     setForm({
       code: `T-${String(db.Employees.length + 1).padStart(3, '0')}`,
       fullName: '',
+      rank: '',
       callsign: '',
+      birthDate: '',
       email: '',
       phone: '',
       departmentId: db.Dictionaries.find((d) => !d.isArchived && d.dictType === 'department' && d.isActive)?.id ?? '',
@@ -100,7 +102,9 @@ export function EmployeesView() {
           id: uid('emp'),
           code: form.code || `T-${String(db.Employees.length + 1).padStart(3, '0')}`,
           fullName: form.fullName ?? '',
+          rank: form.rank ?? '',
           callsign: form.callsign ?? '',
+          birthDate: form.birthDate ?? '',
           email: form.email ?? '',
           phone: form.phone ?? '',
           departmentId: form.departmentId ?? '',
@@ -137,16 +141,32 @@ export function EmployeesView() {
     }
   };
 
-  const confirmBulkArchive = () => {
+  const confirmBulkDelete = () => {
     if (!confirmArchive) return;
-    const res = batchUpsertRecords(
-      'Employees',
-      confirmArchive.map((e) => ({ ...e, isArchived: true }))
-    );
+    const deletable = confirmArchive.filter((e) => e.id !== session.employeeId);
+    const skippedSelf = deletable.length !== confirmArchive.length;
+    if (deletable.length === 0) {
+      pushToast('warning', 'Не можна видалити поточного користувача');
+      setConfirmArchive(null);
+      return;
+    }
+    const ids = deletable.map((e) => e.id);
+    const res = batchDeleteRecords('Employees', ids);
     if (res.ok) {
-      pushToast('info', `Перенесено в архів: ${res.count}`);
+      const urIds = db.UsersRoles.filter((u) => ids.includes(u.employeeId)).map((u) => u.id);
+      if (urIds.length > 0) {
+        batchDeleteRecords('UsersRoles', urIds);
+      }
+      pushToast(
+        skippedSelf ? 'warning' : 'success',
+        skippedSelf
+          ? `Видалено: ${res.count} (поточного користувача пропущено)`
+          : `Видалено співробітників: ${res.count}`
+      );
       setSelectedIds([]);
-      setDetailEmpId(null);
+      if (detailEmpId && ids.includes(detailEmpId)) {
+        setDetailEmpId(null);
+      }
     }
     setConfirmArchive(null);
   };
@@ -157,14 +177,18 @@ export function EmployeesView() {
       'employees.csv',
       [
         { key: 'fullName', label: 'ПІБ' },
+        { key: 'rank', label: 'Звання' },
         { key: 'callsign', label: 'Позивний' },
+        { key: 'birthDate', label: 'День народження' },
         { key: 'roleTitle', label: 'Посада' },
         { key: 'status', label: 'Статус' },
         ...(showSensitive ? [{ key: 'phone', label: 'Телефон' }] : []),
       ],
       visibleEmployees.map((e) => ({
         fullName: e.fullName,
+        rank: e.rank ?? '',
         callsign: e.callsign ?? '',
+        birthDate: e.birthDate ? formatDateRu(e.birthDate) : '',
         roleTitle: e.roleTitle,
         status: EMP_STATUS_META[e.status].label,
         phone: e.phone,
@@ -208,7 +232,7 @@ export function EmployeesView() {
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="ПІБ, позивний, посада..."
+              placeholder="ПІБ, звання, позивний, посада..."
               className="pl-9"
             />
           </div>
@@ -252,8 +276,8 @@ export function EmployeesView() {
                   size="sm"
                   onClick={() => setConfirmArchive(db.Employees.filter((e) => selectedIds.includes(e.id)))}
                 >
-                  <Archive className="h-3.5 w-3.5" />
-                  В архів
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Видалити
                 </Button>
               )}
             </div>
@@ -280,13 +304,12 @@ export function EmployeesView() {
                 <th className="px-4 py-3 font-medium">Співробітник</th>
                 <th className="px-4 py-3 font-medium">Посада</th>
                 <th className="px-4 py-3 font-medium">Статус</th>
-                {perm.canEdit && <th className="px-4 py-3 text-right font-medium">Дії</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
               {visibleEmployees.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+                  <td colSpan={perm.canEdit || perm.canArchive ? 4 : 3} className="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
                     Співробітників не знайдено
                   </td>
                 </tr>
@@ -321,8 +344,10 @@ export function EmployeesView() {
                           <Avatar name={emp.fullName} size="sm" />
                           <div className="min-w-0">
                             <div className="font-semibold text-slate-900 dark:text-slate-100">{formatShortName(emp.fullName)}</div>
-                            {emp.callsign && (
-                              <div className="text-xs text-slate-500 dark:text-slate-400">{emp.callsign}</div>
+                            {(emp.rank || emp.callsign) && (
+                              <div className="text-xs text-slate-500 dark:text-slate-400">
+                                {[emp.rank, emp.callsign].filter(Boolean).join(' · ')}
+                              </div>
                             )}
                           </div>
                         </div>
@@ -333,13 +358,6 @@ export function EmployeesView() {
                       <td className="px-4 py-3">
                         <StatusTag tone={st.tone}>{st.label}</StatusTag>
                       </td>
-                      {perm.canEdit && (
-                        <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
-                          <Button variant="ghost" size="sm" onClick={() => openEdit(emp)}>
-                            <Pencil className="h-3.5 w-3.5" />
-                          </Button>
-                        </td>
-                      )}
                     </tr>
                   );
                 })
@@ -354,7 +372,11 @@ export function EmployeesView() {
         open={Boolean(detailEmp)}
         onClose={() => setDetailEmpId(null)}
         title={detailEmp?.fullName ?? ''}
-        subtitle={detailEmp ? (detailEmp.callsign ? `${detailEmp.callsign} · ${detailEmp.roleTitle}` : detailEmp.roleTitle) : ''}
+        subtitle={
+          detailEmp
+            ? [detailEmp.rank, detailEmp.callsign, detailEmp.roleTitle].filter(Boolean).join(' · ')
+            : ''
+        }
         headerRight={
           detailEmp ? (
             <StatusTag tone={EMP_STATUS_META[detailEmp.status].tone}>{EMP_STATUS_META[detailEmp.status].label}</StatusTag>
@@ -364,9 +386,19 @@ export function EmployeesView() {
           detailEmp && (perm.canEdit || perm.canArchive) ? (
             <>
               {perm.canArchive && (
-                <Button variant="danger" size="sm" onClick={() => setConfirmArchive([detailEmp])}>
-                  <Archive className="h-4 w-4" />
-                  В архів
+                <Button
+                  variant="danger"
+                  size="sm"
+                  disabled={detailEmp.id === session.employeeId}
+                  onClick={() => setConfirmArchive([detailEmp])}
+                  title={
+                    detailEmp.id === session.employeeId
+                      ? 'Не можна видалити поточного користувача'
+                      : 'Видалити'
+                  }
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Видалити
                 </Button>
               )}
               {perm.canEdit && (
@@ -385,7 +417,6 @@ export function EmployeesView() {
               {(
                 [
                   ['profile', 'Профіль'],
-                  ['logs', 'Відмітки'],
                   ['shifts', 'Зайнятість'],
                   ['assets', 'Активи'],
                 ] as const
@@ -409,8 +440,18 @@ export function EmployeesView() {
             {detailTab === 'profile' && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                 <div>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">Звання</span>
+                  <div className="mt-0.5 font-medium text-slate-900 dark:text-slate-100">{detailEmp.rank || '—'}</div>
+                </div>
+                <div>
                   <span className="text-xs text-slate-500 dark:text-slate-400">Позивний</span>
                   <div className="mt-0.5 font-medium text-slate-900 dark:text-slate-100">{detailEmp.callsign || '—'}</div>
+                </div>
+                <div>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">День народження</span>
+                  <div className="mt-0.5 font-medium tabular-nums text-slate-900 dark:text-slate-100">
+                    {detailEmp.birthDate ? formatDateRu(detailEmp.birthDate) : '—'}
+                  </div>
                 </div>
                 <div>
                   <span className="text-xs text-slate-500 dark:text-slate-400">Телефон</span>
@@ -439,25 +480,6 @@ export function EmployeesView() {
                       Змінити email та пароль
                     </Button>
                   </div>
-                )}
-              </div>
-            )}
-
-            {detailTab === 'logs' && (
-              <div className="space-y-2">
-                {db.DailyLogs.filter((l) => !l.isArchived && l.employeeId === detailEmp.id).map((l) => (
-                  <div key={l.id} className="rounded-lg border border-slate-200 dark:border-slate-800 px-3.5 py-2.5 text-xs">
-                    <div className="flex justify-between font-medium text-slate-900 dark:text-slate-100">
-                      <span>{getLocationName(l.locationId)} · {getActionName(l.actionId)}</span>
-                      <span className="tabular-nums">{formatDateRu(l.date)}</span>
-                    </div>
-                    <div className="mt-1 text-slate-500 dark:text-slate-400 tabular-nums">
-                      {l.startTime}–{l.endTime} ({l.hours} год) {l.comment ? `· ${l.comment}` : ''}
-                    </div>
-                  </div>
-                ))}
-                {db.DailyLogs.filter((l) => !l.isArchived && l.employeeId === detailEmp.id).length === 0 && (
-                  <p className="text-sm text-slate-500">Відміток поки немає</p>
                 )}
               </div>
             )}
@@ -510,16 +532,20 @@ export function EmployeesView() {
                 <Input value={form.fullName ?? ''} onChange={(e) => setForm({ ...form, fullName: e.target.value })} required />
               </Field>
             </div>
-            <div className="sm:col-span-2">
-              <Field label="Позивний">
-                <Input value={form.callsign ?? ''} onChange={(e) => setForm({ ...form, callsign: e.target.value })} />
-              </Field>
-            </div>
+            <Field label="Звання">
+              <Input value={form.rank ?? ''} onChange={(e) => setForm({ ...form, rank: e.target.value })} placeholder="напр. солдат, сержант..." />
+            </Field>
+            <Field label="Позивний">
+              <Input value={form.callsign ?? ''} onChange={(e) => setForm({ ...form, callsign: e.target.value })} />
+            </Field>
             <Field label="Email">
               <Input type="email" value={form.email ?? ''} onChange={(e) => setForm({ ...form, email: e.target.value })} />
             </Field>
             <Field label="Телефон">
               <Input value={form.phone ?? ''} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+            </Field>
+            <Field label="День народження">
+              <Input type="date" value={form.birthDate ?? ''} onChange={(e) => setForm({ ...form, birthDate: e.target.value })} />
             </Field>
             <Field label="Посада" required>
               <Input value={form.roleTitle ?? ''} onChange={(e) => setForm({ ...form, roleTitle: e.target.value })} required />
@@ -552,11 +578,15 @@ export function EmployeesView() {
 
       <ConfirmDialog
         open={Boolean(confirmArchive)}
-        title="Перенести в архів?"
-        message={`М'яке видалення (isArchived = true) буде застосовано до ${confirmArchive?.length ?? 0} записів. Дані збережуться в історії.`}
-        confirmLabel="Архівувати"
+        title={
+          confirmArchive && confirmArchive.length === 1
+            ? `Видалити співробітника «${formatShortName(confirmArchive[0].fullName)}»?`
+            : `Видалити обраних співробітників (${confirmArchive?.length ?? 0})?`
+        }
+        message="Записи співробітників та їхні ролі доступу буде видалено без можливості відновлення. Копія збережеться в журналі змін."
+        confirmLabel="Видалити"
         danger
-        onConfirm={confirmBulkArchive}
+        onConfirm={confirmBulkDelete}
         onCancel={() => setConfirmArchive(null)}
       />
     </div>

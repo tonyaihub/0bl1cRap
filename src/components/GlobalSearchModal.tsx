@@ -15,8 +15,19 @@ export function GlobalSearchModal({ open, onClose }: { open: boolean; onClose: (
 
     for (const e of db.Employees) {
       if (e.isArchived) continue;
-      if (e.fullName.toLowerCase().includes(q) || (e.callsign ?? '').toLowerCase().includes(q) || e.roleTitle.toLowerCase().includes(q)) {
-        out.push({ id: e.id, group: 'Співробітник', title: formatShortName(e.fullName), subtitle: e.callsign ? `${e.callsign} · ${e.roleTitle}` : e.roleTitle, route: 'employees' });
+      if (
+        e.fullName.toLowerCase().includes(q) ||
+        (e.rank ?? '').toLowerCase().includes(q) ||
+        (e.callsign ?? '').toLowerCase().includes(q) ||
+        e.roleTitle.toLowerCase().includes(q)
+      ) {
+        out.push({
+          id: e.id,
+          group: 'Співробітник',
+          title: formatShortName(e.fullName),
+          subtitle: [e.rank, e.callsign, e.roleTitle].filter(Boolean).join(' · '),
+          route: 'employees',
+        });
       }
     }
     for (const l of db.Locations) {

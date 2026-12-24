@@ -131,7 +131,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex h-full flex-col bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800">
       <div className="flex h-16 items-center justify-between px-5 border-b border-slate-200 dark:border-slate-800">
         <span className="font-display text-lg font-extrabold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap">
-          StaffSystem
+          {t(settings.locale, 'appName')}
         </span>
         <button
           type="button"
@@ -290,8 +290,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* Content */}
-        <main className="flex-1 overflow-y-auto px-4 py-6 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-[1440px]">{children}</div>
+        <main className="flex flex-1 flex-col overflow-y-auto px-4 pt-6 pb-4 sm:px-6 lg:px-8">
+          <div className="mx-auto w-full max-w-[1440px] flex-1">{children}</div>
+          <footer className="mx-auto mt-10 w-full max-w-[1440px] border-t border-slate-200 dark:border-slate-800/80 pt-4 pb-1 text-center text-xs text-slate-500 dark:text-slate-400">
+            <div>Created by Tony K.</div>
+            <div className="mt-0.5 tabular-nums">© {new Date().getFullYear()}</div>
+          </footer>
         </main>
       </div>
 

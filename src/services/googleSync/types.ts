@@ -13,7 +13,7 @@ export interface BatchApplyResult {
 }
 
 export interface SyncAdapter {
-  readonly mode: 'mock' | 'apps_script';
+  readonly mode: 'mock' | 'apps_script' | 'google_drive';
   ensureWorkspace(): Promise<{ folderId: string; spreadsheetId: string; validatedSheets: SheetName[] }>;
   pullAll(): Promise<{ data: DatabaseState; serverTime: string }>;
   batchUpdate(ops: OutboxOp[]): Promise<BatchApplyResult>;

@@ -129,7 +129,7 @@ const BAR_STYLES: Record<VacationStatus, string> = {
 };
 
 export function VacationsView() {
-  const { db, session, can, upsertRecord, pushToast, getEmployeeName, openEmployeeModal } = useApp();
+  const { db, session, can, upsertRecord, deleteRecord, pushToast, getEmployeeName, openEmployeeModal } = useApp();
   const perm = can('Vacations');
   const today = todayIso();
 
@@ -401,9 +401,9 @@ export function VacationsView() {
 
   const confirmArchive = () => {
     if (!archiveTarget) return;
-    const res = upsertRecord('Vacations', { ...archiveTarget, isArchived: true });
+    const res = deleteRecord('Vacations', archiveTarget.id);
     if (res.ok) {
-      pushToast('info', 'Запис про відпустку перенесено в архів');
+      pushToast('success', 'Запис про відпустку видалено');
     }
     setArchiveTarget(null);
   };
@@ -945,7 +945,7 @@ export function VacationsView() {
                                   variant="ghost"
                                   size="sm"
                                   onClick={() => setArchiveTarget(v)}
-                                  title="В архів"
+                                  title="Видалити"
                                 >
                                   <Trash2 className="h-3.5 w-3.5 text-rose-500" />
                                 </Button>
@@ -1065,7 +1065,7 @@ export function VacationsView() {
                   }}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                  В архів
+                  Видалити
                 </Button>
               )}
             </div>
@@ -1083,13 +1083,13 @@ export function VacationsView() {
 
       <ConfirmDialog
         open={Boolean(archiveTarget)}
-        title="Перенести запис в архів?"
+        title="Видалити запис про відпустку?"
         message={
           archiveTarget
-            ? `Відпустку співробітника ${getEmployeeName(archiveTarget.employeeId)} (${formatDateRu(archiveTarget.startDate)} — ${formatDateRu(archiveTarget.endDate)}) буде приховано з графіка.`
+            ? `Відпустку співробітника ${getEmployeeName(archiveTarget.employeeId)} (${formatDateRu(archiveTarget.startDate)} — ${formatDateRu(archiveTarget.endDate)}) буде видалено з графіка.`
             : ''
         }
-        confirmLabel="В архів"
+        confirmLabel="Видалити"
         danger
         onConfirm={confirmArchive}
         onCancel={() => setArchiveTarget(null)}

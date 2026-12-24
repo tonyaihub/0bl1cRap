@@ -11,6 +11,7 @@ const ACTION_META: Record<AuditLogEntry['action'], { label: string; tone: 'emera
   update: { label: 'Зміна', tone: 'sky' },
   archive: { label: 'Архівація', tone: 'amber' },
   restore: { label: 'Відновлення', tone: 'indigo' },
+  delete: { label: 'Видалення', tone: 'rose' },
   batch_update: { label: 'Пакетне', tone: 'indigo' },
   conflict_resolved: { label: 'Конфлікт вирішено', tone: 'rose' },
   sync: { label: 'Синхронізація', tone: 'slate' },

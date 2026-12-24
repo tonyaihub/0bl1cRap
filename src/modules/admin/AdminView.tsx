@@ -6,7 +6,7 @@ import {
   AlertTriangle,
   WifiOff,
   RotateCcw,
-  Archive,
+  Trash2,
   Pencil,
 } from 'lucide-react';
 import {
@@ -22,6 +22,7 @@ import {
 } from '../../core/types';
 import { useApp } from '../../core/appContext';
 import { Button, Card, ConfirmDialog, EmptyState, Field, Input, Modal, Select, StatusTag, Textarea } from '../../core/ui';
+import { GoogleDrivePanel } from '../../components/GoogleDrivePanel';
 import { ACTION_COLOR_STYLES, cn, formatDateTimeRu, formatShortName, nowIso, parseCsvIds, uid } from '../../core/utils';
 
 const MATRIX_MODULES: Array<{ key: ModuleKey; label: string }> = [
@@ -47,6 +48,8 @@ export function AdminView() {
     session,
     upsertRecord,
     batchUpsertRecords,
+    deleteRecord,
+    batchDeleteRecords,
     updateSettings,
     syncNow,
     simulateConflict,
@@ -107,7 +110,10 @@ export function AdminView() {
         <UsersRolesTab
           db={db}
           sessionEmail={session.email}
+          currentEmployeeId={session.employeeId}
           upsertRecord={upsertRecord}
+          deleteRecord={deleteRecord}
+          batchDeleteRecords={batchDeleteRecords}
           pushToast={pushToast}
         />
       )}
@@ -116,6 +122,7 @@ export function AdminView() {
           db={db}
           sessionEmail={session.email}
           upsertRecord={upsertRecord}
+          deleteRecord={deleteRecord}
           pushToast={pushToast}
         />
       )}
@@ -124,6 +131,7 @@ export function AdminView() {
           db={db}
           sessionEmail={session.email}
           upsertRecord={upsertRecord}
+          deleteRecord={deleteRecord}
           pushToast={pushToast}
         />
       )}
@@ -131,7 +139,9 @@ export function AdminView() {
         <PermissionMatrixTab
           permissions={db.RolePermissions}
           sessionEmail={session.email}
+          currentRoleKey={session.roleKey}
           batchUpsertRecords={batchUpsertRecords}
+          batchDeleteRecords={batchDeleteRecords}
           pushToast={pushToast}
         />
       )}
@@ -156,17 +166,24 @@ export function AdminView() {
 function UsersRolesTab({
   db,
   sessionEmail,
+  currentEmployeeId,
   upsertRecord,
+  deleteRecord,
+  batchDeleteRecords,
   pushToast,
 }: {
   db: ReturnType<typeof useApp>['db'];
   sessionEmail: string;
+  currentEmployeeId: string;
   upsertRecord: ReturnType<typeof useApp>['upsertRecord'];
+  deleteRecord: ReturnType<typeof useApp>['deleteRecord'];
+  batchDeleteRecords: ReturnType<typeof useApp>['batchDeleteRecords'];
   pushToast: ReturnType<typeof useApp>['pushToast'];
 }) {
   const { openEmployeeModal } = useApp();
   const [search, setSearch] = useState('');
   const [editingEmp, setEditingEmp] = useState<Employee | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Employee | null>(null);
   const [roleKey, setRoleKey] = useState('employee');
   const [email, setEmail] = useState('');
 
@@ -184,6 +201,8 @@ function UsersRolesTab({
       (e) =>
         !q ||
         e.fullName.toLowerCase().includes(q) ||
+        (e.rank ?? '').toLowerCase().includes(q) ||
+        (e.callsign ?? '').toLowerCase().includes(q) ||
         e.email.toLowerCase().includes(q)
     );
   }, [db.Employees, search]);
@@ -230,6 +249,24 @@ function UsersRolesTab({
     setEditingEmp(null);
   };
 
+  const confirmDeleteUser = () => {
+    if (!deleteTarget) return;
+    if (deleteTarget.id === currentEmployeeId) {
+      pushToast('warning', 'Не можна видалити поточного користувача');
+      setDeleteTarget(null);
+      return;
+    }
+    const res = deleteRecord('Employees', deleteTarget.id);
+    if (res.ok) {
+      const urIds = db.UsersRoles.filter((u) => u.employeeId === deleteTarget.id).map((u) => u.id);
+      if (urIds.length > 0) {
+        batchDeleteRecords('UsersRoles', urIds);
+      }
+      pushToast('success', `Користувача «${formatShortName(deleteTarget.fullName)}» видалено`);
+    }
+    setDeleteTarget(null);
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -266,6 +303,11 @@ function UsersRolesTab({
                       >
                         {formatShortName(emp.fullName)}
                       </button>
+                      {(emp.rank || emp.callsign) && (
+                        <div className="text-xs text-slate-500 dark:text-slate-400">
+                          {[emp.rank, emp.callsign].filter(Boolean).join(' · ')}
+                        </div>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">{emp.email || '—'}</td>
                     <td className="px-4 py-3">
@@ -274,10 +316,25 @@ function UsersRolesTab({
                       </StatusTag>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <Button variant="ghost" size="sm" onClick={() => openEditor(emp)}>
-                        <Pencil className="h-3.5 w-3.5" />
-                        Налаштувати
-                      </Button>
+                      <div className="inline-flex items-center gap-1">
+                        <Button variant="ghost" size="sm" onClick={() => openEditor(emp)}>
+                          <Pencil className="h-3.5 w-3.5" />
+                          Налаштувати
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={emp.id === currentEmployeeId}
+                          onClick={() => setDeleteTarget(emp)}
+                          title={
+                            emp.id === currentEmployeeId
+                              ? 'Не можна видалити поточного користувача'
+                              : 'Видалити користувача'
+                          }
+                        >
+                          <Trash2 className="h-3.5 w-3.5 text-rose-500" />
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -311,6 +368,20 @@ function UsersRolesTab({
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Видалити користувача?"
+        message={
+          deleteTarget
+            ? `Користувача «${formatShortName(deleteTarget.fullName)}» та його роль доступу буде видалено без можливості відновлення. Копія збережеться в журналі змін.`
+            : ''
+        }
+        confirmLabel="Видалити"
+        danger
+        onConfirm={confirmDeleteUser}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }
@@ -320,15 +391,18 @@ function LocationsTab({
   db,
   sessionEmail,
   upsertRecord,
+  deleteRecord,
   pushToast,
 }: {
   db: ReturnType<typeof useApp>['db'];
   sessionEmail: string;
   upsertRecord: ReturnType<typeof useApp>['upsertRecord'];
+  deleteRecord: ReturnType<typeof useApp>['deleteRecord'];
   pushToast: ReturnType<typeof useApp>['pushToast'];
 }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<LocationItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<LocationItem | null>(null);
   const [form, setForm] = useState<Partial<LocationItem>>({});
 
   const openCreate = () => {
@@ -378,6 +452,15 @@ function LocationsTab({
     }
   };
 
+  const confirmDeleteLocation = () => {
+    if (!deleteTarget) return;
+    const res = deleteRecord('Locations', deleteTarget.id);
+    if (res.ok) {
+      pushToast('success', `Локацію «${deleteTarget.name}» видалено`);
+    }
+    setDeleteTarget(null);
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
@@ -424,15 +507,10 @@ function LocationsTab({
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => {
-                          upsertRecord('Locations', {
-                            ...loc,
-                            status: loc.status === 'active' ? 'inactive' : 'active',
-                          });
-                          pushToast('info', 'Статус локації перемкнуто');
-                        }}
+                        onClick={() => setDeleteTarget(loc)}
+                        title="Видалити локацію"
                       >
-                        <Archive className="h-3.5 w-3.5" />
+                        <Trash2 className="h-3.5 w-3.5 text-rose-500" />
                       </Button>
                     </div>
                   </td>
@@ -515,6 +593,20 @@ function LocationsTab({
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Видалити локацію?"
+        message={
+          deleteTarget
+            ? `Локацію «${deleteTarget.name}» буде видалено зі списку. Історія попередніх відміток збережеться в журналі змін.`
+            : ''
+        }
+        confirmLabel="Видалити"
+        danger
+        onConfirm={confirmDeleteLocation}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }
@@ -524,11 +616,13 @@ function ActionsTab({
   db,
   sessionEmail,
   upsertRecord,
+  deleteRecord,
   pushToast,
 }: {
   db: ReturnType<typeof useApp>['db'];
   sessionEmail: string;
   upsertRecord: ReturnType<typeof useApp>['upsertRecord'];
+  deleteRecord: ReturnType<typeof useApp>['deleteRecord'];
   pushToast: ReturnType<typeof useApp>['pushToast'];
 }) {
   const [modalOpen, setModalOpen] = useState(false);
@@ -602,9 +696,9 @@ function ActionsTab({
 
   const handleArchive = () => {
     if (!archiveTarget) return;
-    const res = upsertRecord('Actions', { ...archiveTarget, isArchived: true });
+    const res = deleteRecord('Actions', archiveTarget.id);
     if (res.ok) {
-      pushToast('info', `Дію «${archiveTarget.name}» перенесено в архів`);
+      pushToast('success', `Дію «${archiveTarget.name}» видалено`);
     }
     setArchiveTarget(null);
   };
@@ -669,8 +763,8 @@ function ActionsTab({
                   className="text-rose-600 dark:text-rose-400 hover:bg-rose-500/10"
                   onClick={() => setArchiveTarget(act)}
                 >
-                  <Archive className="h-3.5 w-3.5" />
-                  В архів
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Видалити
                 </Button>
               </div>
             </Card>
@@ -752,13 +846,13 @@ function ActionsTab({
 
       <ConfirmDialog
         open={Boolean(archiveTarget)}
-        title="Перенести дію в архів?"
+        title="Видалити дію?"
         message={
           archiveTarget
-            ? `Дію «${archiveTarget.name}» буде приховано зі списку вибору. Уже збережені записи у табелі залишаться.`
+            ? `Дію «${archiveTarget.name}» буде видалено зі списку вибору. Уже збережені записи у табелі залишаться.`
             : ''
         }
-        confirmLabel="В архів"
+        confirmLabel="Видалити"
         danger
         onConfirm={handleArchive}
         onCancel={() => setArchiveTarget(null)}
@@ -771,18 +865,23 @@ function ActionsTab({
 function PermissionMatrixTab({
   permissions,
   sessionEmail,
+  currentRoleKey,
   batchUpsertRecords,
+  batchDeleteRecords,
   pushToast,
 }: {
   permissions: RolePermission[];
   sessionEmail: string;
+  currentRoleKey: string;
   batchUpsertRecords: ReturnType<typeof useApp>['batchUpsertRecords'];
+  batchDeleteRecords: ReturnType<typeof useApp>['batchDeleteRecords'];
   pushToast: ReturnType<typeof useApp>['pushToast'];
 }) {
   const [draft, setDraft] = useState<RolePermission[]>(() => permissions.map((p) => ({ ...p })));
   const [newRoleKey, setNewRoleKey] = useState('');
   const [newRoleName, setNewRoleName] = useState('');
   const [addingRole, setAddingRole] = useState(false);
+  const [deleteRoleTarget, setDeleteRoleTarget] = useState<{ key: string; name: string } | null>(null);
 
   const roles = useMemo(() => {
     const map = new Map<string, string>();
@@ -878,6 +977,23 @@ function PermissionMatrixTab({
     }
   };
 
+  const confirmDeleteRole = () => {
+    if (!deleteRoleTarget) return;
+    const { key, name } = deleteRoleTarget;
+    if (key === 'admin' || key === currentRoleKey) {
+      pushToast('warning', 'Не можна видалити цю роль');
+      setDeleteRoleTarget(null);
+      return;
+    }
+    const existingIds = permissions.filter((p) => p.roleKey === key).map((p) => p.id);
+    if (existingIds.length > 0) {
+      batchDeleteRecords('RolePermissions', existingIds);
+    }
+    setDraft((prev) => prev.filter((p) => p.roleKey !== key));
+    pushToast('success', `Роль «${name}» видалено`);
+    setDeleteRoleTarget(null);
+  };
+
   const flags: Array<{ key: 'canView' | 'canCreate' | 'canEdit' | 'canArchive' | 'canExport' | 'canManage'; short: string; title: string }> = [
     { key: 'canView', short: 'V', title: 'Перегляд' },
     { key: 'canCreate', short: 'C', title: 'Створення' },
@@ -913,12 +1029,29 @@ function PermissionMatrixTab({
                 <th className="sticky left-0 z-10 min-w-[200px] bg-slate-50 dark:bg-slate-800 px-4 py-3 font-semibold">
                   Модуль / Сутність
                 </th>
-                {roles.map(([rk, rName]) => (
-                  <th key={rk} className="min-w-[210px] px-3 py-3 font-semibold">
-                    <div>{rName}</div>
-                    <div className="font-mono text-[10px] text-slate-500">{rk}</div>
-                  </th>
-                ))}
+                {roles.map(([rk, rName]) => {
+                  const canDeleteRole = rk !== 'admin' && rk !== currentRoleKey;
+                  return (
+                    <th key={rk} className="min-w-[210px] px-3 py-3 font-semibold">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div>{rName}</div>
+                          <div className="font-mono text-[10px] text-slate-500">{rk}</div>
+                        </div>
+                        {canDeleteRole && (
+                          <button
+                            type="button"
+                            onClick={() => setDeleteRoleTarget({ key: rk, name: rName })}
+                            title="Видалити роль"
+                            className="rounded p-1 text-slate-400 hover:bg-rose-500/10 hover:text-rose-500 transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </th>
+                  );
+                })}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -993,6 +1126,20 @@ function PermissionMatrixTab({
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleteRoleTarget)}
+        title="Видалити роль?"
+        message={
+          deleteRoleTarget
+            ? `Роль «${deleteRoleTarget.name}» (${deleteRoleTarget.key}) та всі її права доступу буде видалено.`
+            : ''
+        }
+        confirmLabel="Видалити"
+        danger
+        onConfirm={confirmDeleteRole}
+        onCancel={() => setDeleteRoleTarget(null)}
+      />
     </div>
   );
 }
@@ -1023,6 +1170,8 @@ function SyncSettingsTab({
 
   return (
     <div className="space-y-6">
+      <GoogleDrivePanel />
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card className="p-5 space-y-4">
           <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">Режим адаптера синхронізації</h3>
@@ -1030,11 +1179,12 @@ function SyncSettingsTab({
             <Select
               value={settings.syncMode}
               onChange={(e) => {
-                updateSettings({ syncMode: e.target.value as 'mock' | 'apps_script' });
+                updateSettings({ syncMode: e.target.value as 'mock' | 'apps_script' | 'google_drive' });
                 pushToast('info', 'Режим синхронізації оновлено');
               }}
             >
               <option value="mock">Mock / Offline Mode (локальний кеш + емуляція мережі)</option>
+              <option value="google_drive">Google Drive (хмарна синхронізація JSON)</option>
               <option value="apps_script">Google Apps Script Web App Proxy (HTTPS URL)</option>
             </Select>
           </Field>

@@ -8,7 +8,6 @@ import {
   UserMinus,
   Users,
   Palmtree,
-  Package,
 } from 'lucide-react';
 import { LocationItem } from '../../core/types';
 import { useApp } from '../../core/appContext';
@@ -25,7 +24,6 @@ export function DashboardView() {
   const [locSearch, setLocSearch] = useState('');
   const [locStatus, setLocStatus] = useState<'all' | LocationItem['status']>('all');
   const [locView, setLocView] = useState<'grid' | 'list'>('grid');
-  const [periodMode, setPeriodMode] = useState<'today' | 'period'>('today');
   const [selectedLocId, setSelectedLocId] = useState<string | null>(null);
   const [unassignedDate, setUnassignedDate] = useState(today);
   const [unassignedOpen, setUnassignedOpen] = useState(false);
@@ -52,9 +50,8 @@ export function DashboardView() {
     const activeVacations = db.Vacations.filter(
       (v) => !v.isArchived && v.status !== 'cancelled' && v.startDate <= today && v.endDate >= today
     ).length;
-    const issuedAssets = db.Assets.filter((a) => !a.isArchived && a.status === 'assigned').length;
-    return { total: visibleEmployees.length, active, absent, activeVacations, issuedAssets };
-  }, [visibleEmployees, db.Vacations, db.Assets, today]);
+    return { total: visibleEmployees.length, active, absent, activeVacations };
+  }, [visibleEmployees, db.Vacations, today]);
 
   // Compute unique employees per location
   const locationStats = useMemo(() => {
@@ -65,17 +62,15 @@ export function DashboardView() {
 
     for (const la of db.LocationAssignments) {
       if (la.isArchived || la.status === 'completed') continue;
-      if (periodMode === 'today') {
-        if (la.startDate > today) continue;
-        if (la.endDate && la.endDate < today) continue;
-      }
+      if (la.startDate > today) continue;
+      if (la.endDate && la.endDate < today) continue;
       const bucket = stats.get(la.locationId);
       if (bucket) bucket.empIds.add(la.employeeId);
     }
 
     for (const dl of db.DailyLogs) {
       if (dl.isArchived) continue;
-      if (periodMode === 'today' && dl.date !== today) continue;
+      if (dl.date !== today) continue;
       const bucket = stats.get(dl.locationId);
       if (bucket) bucket.empIds.add(dl.employeeId);
     }
@@ -89,7 +84,7 @@ export function DashboardView() {
       bucket.names = names;
     }
     return stats;
-  }, [db.Locations, db.LocationAssignments, db.DailyLogs, db.Employees, periodMode, today]);
+  }, [db.Locations, db.LocationAssignments, db.DailyLogs, db.Employees, today]);
 
   const filteredLocations = useMemo(() => {
     const q = locSearch.trim().toLowerCase();
@@ -170,21 +165,13 @@ export function DashboardView() {
     [db.Locations, selectedLocId]
   );
 
-  const activeVacationsCount = useMemo(
-    () =>
-      db.Vacations.filter(
-        (v) => !v.isArchived && v.status !== 'cancelled' && v.startDate <= today && v.endDate >= today
-      ).length,
-    [db.Vacations, today]
-  );
-
   return (
     <div className="space-y-8">
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-            Операційний огляд
+            Дашборд
           </h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Зведення персоналу, активних локацій та щоденних відміток на {formatDateRu(today)}
@@ -198,60 +185,44 @@ export function DashboardView() {
       </div>
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3 sm:gap-4">
-        <Card className="p-4" onClick={() => setActiveRoute('employees')}>
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-            <span>Усього співробітників</span>
-            <Users className="h-4 w-4 text-slate-400" />
+      <div className="grid grid-cols-4 gap-2 sm:gap-3">
+        <Card className="px-2.5 py-2 sm:px-3.5 sm:py-2.5" onClick={() => setActiveRoute('employees')}>
+          <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
+            <span className="truncate">Усього</span>
+            <Users className="hidden sm:block h-3.5 w-3.5 shrink-0 text-slate-400" />
           </div>
-          <div className="mt-2 text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100">{kpis.total}</div>
+          <div className="mt-0.5 text-lg sm:text-xl font-bold leading-tight tabular-nums text-slate-900 dark:text-slate-100">
+            {kpis.total}
+          </div>
         </Card>
-        <Card className="p-4" onClick={() => setActiveRoute('employees')}>
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-            <span>Активні</span>
-            <Building2 className="h-4 w-4 text-emerald-500" />
+        <Card className="px-2.5 py-2 sm:px-3.5 sm:py-2.5" onClick={() => setActiveRoute('employees')}>
+          <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
+            <span className="truncate">Активні</span>
+            <Building2 className="hidden sm:block h-3.5 w-3.5 shrink-0 text-emerald-500" />
           </div>
-          <div className="mt-2 text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{kpis.active}</div>
+          <div className="mt-0.5 text-lg sm:text-xl font-bold leading-tight tabular-nums text-emerald-600 dark:text-emerald-400">
+            {kpis.active}
+          </div>
         </Card>
-        <Card className="p-4" onClick={() => setActiveRoute('shifts')}>
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-            <span>Відсутні</span>
-            <UserMinus className="h-4 w-4 text-amber-500" />
+        <Card className="px-2.5 py-2 sm:px-3.5 sm:py-2.5" onClick={() => setActiveRoute('shifts')}>
+          <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
+            <span className="truncate">Відсутні</span>
+            <UserMinus className="hidden sm:block h-3.5 w-3.5 shrink-0 text-amber-500" />
           </div>
-          <div className="mt-2 text-2xl font-bold tabular-nums text-amber-600 dark:text-amber-400">{kpis.absent}</div>
+          <div className="mt-0.5 text-lg sm:text-xl font-bold leading-tight tabular-nums text-amber-600 dark:text-amber-400">
+            {kpis.absent}
+          </div>
         </Card>
-        <Card className="p-4" onClick={() => setActiveRoute('vacations')}>
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-            <span>У відпустці зараз</span>
-            <Palmtree className="h-4 w-4 text-emerald-500" />
+        <Card className="px-2.5 py-2 sm:px-3.5 sm:py-2.5" onClick={() => setActiveRoute('vacations')}>
+          <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
+            <span className="truncate">У відпустці</span>
+            <Palmtree className="hidden sm:block h-3.5 w-3.5 shrink-0 text-emerald-500" />
           </div>
-          <div className="mt-2 text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{kpis.activeVacations}</div>
-        </Card>
-        <Card className="p-4 col-span-2 md:col-span-1" onClick={() => setActiveRoute('assets')}>
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-            <span>Видано майна</span>
-            <Package className="h-4 w-4 text-sky-500" />
+          <div className="mt-0.5 text-lg sm:text-xl font-bold leading-tight tabular-nums text-emerald-600 dark:text-emerald-400">
+            {kpis.activeVacations}
           </div>
-          <div className="mt-2 text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100">{kpis.issuedAssets}</div>
         </Card>
       </div>
-
-      {/* Current vacations notice */}
-      {activeVacationsCount > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-3">
-          <div className="flex items-center gap-3 text-sm text-emerald-800 dark:text-emerald-300">
-            <Palmtree className="h-4 w-4 shrink-0" />
-            <span>
-              Зараз у відпустці: <strong className="tabular-nums">{activeVacationsCount}</strong>{' '}
-              {activeVacationsCount === 1 ? 'співробітник' : activeVacationsCount < 5 ? 'співробітники' : 'співробітників'}.
-            </span>
-          </div>
-          <Button variant="ghost" size="sm" onClick={() => setActiveRoute('vacations')}>
-            Відкрити графік відпусток
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-      )}
 
       {/* Locations Interactive Block (Section 10) */}
       <section className="space-y-4">
@@ -263,32 +234,6 @@ export function DashboardView() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-slate-800/80 p-1">
-              <button
-                type="button"
-                onClick={() => setPeriodMode('today')}
-                className={cn(
-                  'rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap',
-                  periodMode === 'today'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400'
-                )}
-              >
-                Сьогодні
-              </button>
-              <button
-                type="button"
-                onClick={() => setPeriodMode('period')}
-                className={cn(
-                  'rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap',
-                  periodMode === 'period'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400'
-                )}
-              >
-                За весь період
-              </button>
-            </div>
             <div className="flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-slate-800/80 p-1">
               <button
                 type="button"
@@ -380,7 +325,7 @@ export function DashboardView() {
                   <div className="mt-5 flex items-center justify-between border-t border-slate-100 dark:border-slate-800/90 pt-3.5">
                     <div>
                       <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        {periodMode === 'today' ? 'Залучено сьогодні' : 'Залучено за період'}
+                        Залучено сьогодні
                       </div>
                       <div className="mt-0.5 text-lg font-bold tabular-nums text-slate-900 dark:text-slate-100">
                         {st.names.length} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">ос.</span>

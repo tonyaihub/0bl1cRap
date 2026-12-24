@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { Plus, Search, RotateCcw, Pencil, Download } from 'lucide-react';
+import { Plus, Search, RotateCcw, Pencil, Download, Trash2 } from 'lucide-react';
 import { Asset, AssetCondition, AssetStatus } from '../../core/types';
 import { useApp } from '../../core/appContext';
 import { exportToCsv } from '../../core/csv';
-import { Button, Card, Field, Input, Modal, Select, StatusTag } from '../../core/ui';
+import { Button, Card, ConfirmDialog, Field, Input, Modal, Select, StatusTag } from '../../core/ui';
 import { formatDateRu, formatShortName, nowIso, todayIso, uid } from '../../core/utils';
 
 const STATUS_META: Record<AssetStatus, { label: string; tone: 'emerald' | 'slate' | 'amber' | 'rose' }> = {
@@ -21,12 +21,13 @@ const COND_LABELS: Record<AssetCondition, string> = {
 };
 
 export function AssetsView() {
-  const { db, session, can, upsertRecord, pushToast, getEmployeeName, openEmployeeModal } = useApp();
+  const { db, session, can, upsertRecord, deleteRecord, pushToast, getEmployeeName, openEmployeeModal } = useApp();
   const perm = can('Assets');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | AssetStatus>('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Asset | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Asset | null>(null);
   const [form, setForm] = useState<Partial<Asset>>({});
 
   const categories = useMemo(
@@ -100,6 +101,15 @@ export function AssetsView() {
   const markReturned = (asset: Asset) => {
     upsertRecord('Assets', { ...asset, status: 'returned', returnedAt: todayIso() });
     pushToast('success', `${asset.assetName} позначено як повернутий`);
+  };
+
+  const confirmDelete = () => {
+    if (!deleteTarget) return;
+    const res = deleteRecord('Assets', deleteTarget.id);
+    if (res.ok) {
+      pushToast('success', `Актив «${deleteTarget.assetName}» видалено`);
+    }
+    setDeleteTarget(null);
   };
 
   return (
@@ -180,7 +190,7 @@ export function AssetsView() {
                 <th className="px-4 py-3 font-medium">Видано / Повернуто</th>
                 <th className="px-4 py-3 font-medium">Стан</th>
                 <th className="px-4 py-3 font-medium">Статус</th>
-                {perm.canEdit && <th className="px-4 py-3 text-right font-medium">Дії</th>}
+                {(perm.canEdit || perm.canArchive) && <th className="px-4 py-3 text-right font-medium">Дії</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -211,17 +221,24 @@ export function AssetsView() {
                   <td className="px-4 py-3">
                     <StatusTag tone={STATUS_META[a.status].tone}>{STATUS_META[a.status].label}</StatusTag>
                   </td>
-                  {perm.canEdit && (
+                  {(perm.canEdit || perm.canArchive) && (
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex items-center gap-1">
-                        {a.status === 'assigned' && (
+                        {perm.canEdit && a.status === 'assigned' && (
                           <Button variant="ghost" size="sm" onClick={() => markReturned(a)} title="Позначити повернення">
                             <RotateCcw className="h-3.5 w-3.5" />
                           </Button>
                         )}
-                        <Button variant="ghost" size="sm" onClick={() => openEdit(a)}>
-                          <Pencil className="h-3.5 w-3.5" />
-                        </Button>
+                        {perm.canEdit && (
+                          <Button variant="ghost" size="sm" onClick={() => openEdit(a)} title="Редагувати">
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                        {perm.canArchive && (
+                          <Button variant="ghost" size="sm" onClick={() => setDeleteTarget(a)} title="Видалити">
+                            <Trash2 className="h-3.5 w-3.5 text-rose-500" />
+                          </Button>
+                        )}
                       </div>
                     </td>
                   )}
@@ -283,16 +300,48 @@ export function AssetsView() {
               </Select>
             </Field>
           </div>
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>
-              Скасувати
-            </Button>
-            <Button type="submit" variant="primary">
-              Зберегти
-            </Button>
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              {editing && perm.canArchive && (
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  onClick={() => {
+                    setModalOpen(false);
+                    setDeleteTarget(editing);
+                  }}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Видалити
+                </Button>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>
+                Скасувати
+              </Button>
+              <Button type="submit" variant="primary">
+                Зберегти
+              </Button>
+            </div>
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Видалити актив?"
+        message={
+          deleteTarget
+            ? `Запис «${deleteTarget.assetName}»${deleteTarget.serialNumber ? ` (S/N: ${deleteTarget.serialNumber})` : ''} буде видалено. Копія збережеться в журналі змін.`
+            : ''
+        }
+        confirmLabel="Видалити"
+        danger
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

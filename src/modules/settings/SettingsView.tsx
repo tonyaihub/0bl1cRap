@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { Plus, Moon, Sun, Archive, Pencil } from 'lucide-react';
+import { Plus, Moon, Sun, Eye, EyeOff, Trash2, Pencil } from 'lucide-react';
 import { AssetUnit, DictType, DictionaryItem, Locale } from '../../core/types';
 import { useApp } from '../../core/appContext';
 import { MODULE_REGISTRY, isModuleEnabled } from '../../core/moduleRegistry';
-import { Button, Card, Field, Input, Modal, Select, StatusTag } from '../../core/ui';
+import { Button, Card, ConfirmDialog, Field, Input, Modal, Select, StatusTag } from '../../core/ui';
+import { GoogleDrivePanel } from '../../components/GoogleDrivePanel';
 import { nowIso, uid } from '../../core/utils';
 
 const DICT_LABELS: Record<DictType, string> = {
@@ -24,10 +25,11 @@ const ASSET_UNIT_LABELS: Record<AssetUnit, string> = {
 };
 
 export function SettingsView() {
-  const { db, settings, can, session, upsertRecord, updateSettings, toggleModule, toggleTheme, pushToast } = useApp();
+  const { db, settings, can, session, upsertRecord, deleteRecord, updateSettings, toggleModule, toggleTheme, pushToast } = useApp();
   const [dictType, setDictType] = useState<DictType>('department');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<DictionaryItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DictionaryItem | null>(null);
   const [label, setLabel] = useState('');
   const [key, setKey] = useState('');
   const [color, setColor] = useState('indigo');
@@ -95,6 +97,15 @@ export function SettingsView() {
     }
   };
 
+  const confirmDeleteItem = () => {
+    if (!deleteTarget) return;
+    const res = deleteRecord('Dictionaries', deleteTarget.id);
+    if (res.ok) {
+      pushToast('success', `Елемент «${deleteTarget.label}» видалено`);
+    }
+    setDeleteTarget(null);
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -151,6 +162,9 @@ export function SettingsView() {
           </Select>
         </Card>
       </div>
+
+      {/* Google Drive Integration */}
+      <GoogleDrivePanel />
 
       {/* Module Manager */}
       <Card className="p-5 space-y-4">
@@ -232,7 +246,7 @@ export function SettingsView() {
                   <th className="px-4 py-2.5 font-medium">Обсяг / од. вим.</th>
                 )}
                 <th className="px-4 py-2.5 font-medium">Статус</th>
-                {perm.canEdit && <th className="px-4 py-2.5 text-right font-medium">Дії</th>}
+                {(perm.canEdit || perm.canArchive) && <th className="px-4 py-2.5 text-right font-medium">Дії</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -267,27 +281,41 @@ export function SettingsView() {
                   <td className="px-4 py-2.5">
                     <StatusTag tone={item.isActive ? 'emerald' : 'slate'}>{item.isActive ? 'Активний' : 'Прихований'}</StatusTag>
                   </td>
-                  {perm.canEdit && (
+                  {(perm.canEdit || perm.canArchive) && (
                     <td className="px-4 py-2.5 text-right">
                       <div className="inline-flex items-center gap-1">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => openEditModal(item)}
-                          title="Редагувати"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            upsertRecord('Dictionaries', { ...item, isActive: !item.isActive });
-                          }}
-                          title={item.isActive ? 'Приховати' : 'Показати'}
-                        >
-                          <Archive className="h-3.5 w-3.5" />
-                        </Button>
+                        {perm.canEdit && (
+                          <>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => openEditModal(item)}
+                              title="Редагувати"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                upsertRecord('Dictionaries', { ...item, isActive: !item.isActive });
+                              }}
+                              title={item.isActive ? 'Приховати' : 'Показати'}
+                            >
+                              {item.isActive ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                            </Button>
+                          </>
+                        )}
+                        {(perm.canArchive || perm.canEdit) && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setDeleteTarget(item)}
+                            title="Видалити"
+                          >
+                            <Trash2 className="h-3.5 w-3.5 text-rose-500" />
+                          </Button>
+                        )}
                       </div>
                     </td>
                   )}
@@ -342,6 +370,20 @@ export function SettingsView() {
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Видалити елемент довідника?"
+        message={
+          deleteTarget
+            ? `Елемент «${deleteTarget.label}» буде видалено з довідника «${DICT_LABELS[dictType]}».`
+            : ''
+        }
+        confirmLabel="Видалити"
+        danger
+        onConfirm={confirmDeleteItem}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

@@ -112,12 +112,21 @@ export class MockSyncAdapter implements SyncAdapter {
     const conflicts: BatchApplyResult['conflicts'] = [];
 
     for (const op of ops) {
+      const list = db[op.sheet] as unknown as Array<Record<string, unknown>>;
+      if (op.opType === 'delete') {
+        const delIdx = list.findIndex((r) => r.id === op.entityId);
+        if (delIdx >= 0) {
+          list.splice(delIdx, 1);
+        }
+        appliedIds.push(op.id);
+        continue;
+      }
+
       const validation = validateRecord<Record<string, unknown>>(op.sheet, op.payload);
       if (!validation.ok) {
         throw new Error(`Валідація аркуша ${op.sheet} не пройдена: ${validation.error}`);
       }
 
-      const list = db[op.sheet] as unknown as Array<Record<string, unknown>>;
       if (op.opType === 'append') {
         const exists = list.some((r) => r.id === op.entityId);
         if (!exists) {

@@ -1,13 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Clock, MapPin, Pencil, Archive } from 'lucide-react';
+import { CheckCircle2, Clock, MapPin, Pencil, Trash2 } from 'lucide-react';
 import { DailyLog } from '../../core/types';
 import { useApp } from '../../core/appContext';
 import { canAccessEmployeeByScope } from '../../core/permissions';
-import { Avatar, Button, Card, EmptyState, Field, Input, Select, StatusTag, Textarea } from '../../core/ui';
+import { Avatar, Button, Card, ConfirmDialog, EmptyState, Field, Input, Select, StatusTag, Textarea } from '../../core/ui';
 import { ACTION_COLOR_STYLES, calcHoursBetween, cn, formatDateRu, formatShortName, nowIso, parseCsvIds, todayIso, uid } from '../../core/utils';
 
 export function CheckInView() {
-  const { db, session, can, upsertRecord, pushToast, getEmployeeName, getLocationName, getActionName, openEmployeeModal } = useApp();
+  const { db, session, can, upsertRecord, deleteRecord, pushToast, getEmployeeName, getLocationName, getActionName, openEmployeeModal } = useApp();
   const today = todayIso();
   const perm = can('DailyLogs');
   const allLocIds = useMemo(() => db.Locations.map((l) => l.id), [db.Locations]);
@@ -40,6 +40,7 @@ export function CheckInView() {
   const [status, setStatus] = useState<DailyLog['status']>('in_progress');
   const [comment, setComment] = useState('');
   const [editingLog, setEditingLog] = useState<DailyLog | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DailyLog | null>(null);
   const [targetEmployeeId, setTargetEmployeeId] = useState<string>(session.employeeId);
 
   // Supervisor feed filters
@@ -121,6 +122,18 @@ export function CheckInView() {
   }, [db.DailyLogs, db.Employees, feedDate, feedLoc, feedAction, feedEmp, session, perm.scope, allLocIds]);
 
   const totalHoursToday = myTodayLogs.reduce((acc, l) => acc + l.hours, 0);
+
+  const confirmDelete = () => {
+    if (!deleteTarget) return;
+    const res = deleteRecord('DailyLogs', deleteTarget.id);
+    if (res.ok) {
+      pushToast('success', 'Відмітку видалено');
+      if (editingLog?.id === deleteTarget.id) {
+        setEditingLog(null);
+      }
+    }
+    setDeleteTarget(null);
+  };
 
   return (
     <div className="space-y-6">
@@ -303,8 +316,19 @@ export function CheckInView() {
                             setStatus(dl.status);
                             setComment(dl.comment);
                           }}
+                          title="Редагувати"
                         >
                           <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                      {(perm.canArchive || dl.employeeId === session.employeeId) && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setDeleteTarget(dl)}
+                          title="Видалити"
+                        >
+                          <Trash2 className="h-3.5 w-3.5 text-rose-500" />
                         </Button>
                       )}
                     </div>
@@ -434,12 +458,10 @@ export function CheckInView() {
                                 <Button
                                   variant="ghost"
                                   size="sm"
-                                  onClick={() => {
-                                    upsertRecord('DailyLogs', { ...dl, isArchived: true });
-                                    pushToast('info', 'Відмітку перенесено в архів');
-                                  }}
+                                  onClick={() => setDeleteTarget(dl)}
+                                  title="Видалити"
                                 >
-                                  <Archive className="h-3.5 w-3.5" />
+                                  <Trash2 className="h-3.5 w-3.5 text-rose-500" />
                                 </Button>
                               )}
                             </div>
@@ -454,6 +476,20 @@ export function CheckInView() {
           </Card>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Видалити відмітку?"
+        message={
+          deleteTarget
+            ? `Відмітку ${getEmployeeName(deleteTarget.employeeId)} (${getLocationName(deleteTarget.locationId)} · ${getActionName(deleteTarget.actionId)}, ${deleteTarget.startTime}–${deleteTarget.endTime}) буде видалено.`
+            : ''
+        }
+        confirmLabel="Видалити"
+        danger
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

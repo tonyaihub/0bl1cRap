@@ -2,7 +2,7 @@ import { Locale } from './types';
 
 export const TRANSLATIONS: Record<Locale, Record<string, string>> = {
   ru: {
-    appName: 'StaffSystem',
+    appName: 'ec0.si5',
     navDashboard: 'Дашборд',
     navCheckIn: 'Ежедневная отметка',
     navEmployees: 'Персонал',
@@ -43,7 +43,7 @@ export const TRANSLATIONS: Record<Locale, Record<string, string>> = {
     openList: 'Открыть список',
   },
   uk: {
-    appName: 'StaffSystem',
+    appName: 'ec0.si5',
     navDashboard: 'Дашборд',
     navCheckIn: 'Щоденна відмітка',
     navEmployees: 'Персонал',
@@ -84,7 +84,7 @@ export const TRANSLATIONS: Record<Locale, Record<string, string>> = {
     openList: 'Відкрити список',
   },
   en: {
-    appName: 'StaffSystem',
+    appName: 'ec0.si5',
     navDashboard: 'Dashboard',
     navCheckIn: 'Daily Check-in',
     navEmployees: 'Personnel',
