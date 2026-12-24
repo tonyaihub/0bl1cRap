@@ -1,0 +1,6 @@
+{
+  "name": "StaffSystem",
+  "description": "Модульная система учёта сотрудников, локаций, ежедневных отметок, графиков, активов и документов с очередью синхронизации и динамической матрицей прав.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

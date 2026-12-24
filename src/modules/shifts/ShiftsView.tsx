@@ -1,0 +1,829 @@
+import React, { useMemo, useState } from 'react';
+import { ChevronLeft, ChevronRight, Download, MapPin, Plus } from 'lucide-react';
+import { Shift } from '../../core/types';
+import { useApp } from '../../core/appContext';
+import { canAccessEmployeeByScope } from '../../core/permissions';
+import { exportToCsv } from '../../core/csv';
+import { getShiftDefinitions } from '../../core/shiftTypes';
+import { Avatar, Button, Card, Field, Input, Modal, Select, Textarea } from '../../core/ui';
+import { ACTION_COLOR_STYLES, addDaysIso, cn, formatDateRu, formatShortName, nowIso, todayIso, uid } from '../../core/utils';
+
+type TimelineScale = 'month' | 'quarter' | 'year';
+
+function parseIsoMs(iso: string): number {
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+  return new Date(y, m - 1, d).getTime();
+}
+
+function diffDays(fromIso: string, toIso: string): number {
+  return Math.round((parseIsoMs(toIso) - parseIsoMs(fromIso)) / 86400000);
+}
+
+function diffDaysInclusive(startIso: string, endIso: string): number {
+  if (!startIso || !endIso) return 0;
+  const diff = diffDays(startIso, endIso);
+  return diff >= 0 ? diff + 1 : 0;
+}
+
+function formatShortDateRu(iso: string): string {
+  const parts = iso.slice(0, 10).split('-');
+  if (parts.length !== 3) return iso;
+  return `${parts[2]}.${parts[1]}`;
+}
+
+function getMonthShortRu(year: number, monthIdx: number): string {
+  const d = new Date(year, monthIdx, 1);
+  return d.toLocaleDateString('uk-UA', { month: 'short' }).replace('.', '');
+}
+
+function getMonthLongRu(year: number, monthIdx: number): string {
+  const d = new Date(year, monthIdx, 1);
+  const label = d.toLocaleDateString('uk-UA', { month: 'long', year: 'numeric' });
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+function getWeekdayShortRu(iso: string): string {
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('uk-UA', { weekday: 'short' });
+}
+
+function getWindowRange(anchorIso: string, scale: TimelineScale): { start: string; end: string; title: string } {
+  const [y, m] = anchorIso.slice(0, 10).split('-').map(Number);
+  if (scale === 'month') {
+    const start = `${y}-${String(m).padStart(2, '0')}-01`;
+    const lastDay = new Date(y, m, 0).getDate();
+    const end = `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+    return { start, end, title: getMonthLongRu(y, m - 1) };
+  }
+  if (scale === 'quarter') {
+    const qStartIdx = Math.floor((m - 1) / 3) * 3;
+    const qNum = qStartIdx / 3 + 1;
+    const start = `${y}-${String(qStartIdx + 1).padStart(2, '0')}-01`;
+    const endMonth = qStartIdx + 3;
+    const lastDay = new Date(y, endMonth, 0).getDate();
+    const end = `${y}-${String(endMonth).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+    return { start, end, title: `${qNum} квартал ${y}` };
+  }
+  return {
+    start: `${y}-01-01`,
+    end: `${y}-12-31`,
+    title: `${y} рік`,
+  };
+}
+
+function shiftAnchor(anchorIso: string, scale: TimelineScale, dir: -1 | 1): string {
+  const [y, m] = anchorIso.slice(0, 10).split('-').map(Number);
+  const deltaMonths = scale === 'month' ? dir : scale === 'quarter' ? dir * 3 : dir * 12;
+  const dt = new Date(y, m - 1 + deltaMonths, 1);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-01`;
+}
+
+export function ShiftsView() {
+  const { db, session, can, upsertRecord, pushToast, getEmployeeName, getLocationName, openEmployeeModal } = useApp();
+  const perm = can('Shifts');
+  const today = todayIso();
+  const allLocIds = useMemo(() => db.Locations.map((l) => l.id), [db.Locations]);
+
+  const [scale, setScale] = useState<TimelineScale>('month');
+  const [anchorDate, setAnchorDate] = useState<string>(today);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<Partial<Shift> | null>(null);
+
+  const windowInfo = useMemo(() => {
+    const range = getWindowRange(anchorDate, scale);
+    const totalDays = diffDaysInclusive(range.start, range.end);
+    const todayOffset = diffDays(range.start, today);
+    const todayInRange = todayOffset >= 0 && todayOffset < totalDays;
+    const todayPct = todayInRange ? ((todayOffset + 0.5) / totalDays) * 100 : null;
+
+    const months: Array<{ label: string; leftPct: number; widthPct: number }> = [];
+    const days: Array<{ iso: string; dayNum: number; weekday: string; isWeekend: boolean; isToday: boolean }> = [];
+
+    if (scale === 'month') {
+      for (let i = 0; i < totalDays; i++) {
+        const iso = addDaysIso(range.start, i);
+        const [y, m, d] = iso.split('-').map(Number);
+        const dow = new Date(y, m - 1, d).getDay();
+        days.push({
+          iso,
+          dayNum: d,
+          weekday: getWeekdayShortRu(iso),
+          isWeekend: dow === 0 || dow === 6,
+          isToday: iso === today,
+        });
+      }
+    } else {
+      const [sy, sm] = range.start.split('-').map(Number);
+      const count = scale === 'quarter' ? 3 : 12;
+      let cursor = 0;
+      for (let i = 0; i < count; i++) {
+        const dt = new Date(sy, sm - 1 + i, 1);
+        const dim = new Date(dt.getFullYear(), dt.getMonth() + 1, 0).getDate();
+        months.push({
+          label: getMonthShortRu(dt.getFullYear(), dt.getMonth()),
+          leftPct: (cursor / totalDays) * 100,
+          widthPct: (dim / totalDays) * 100,
+        });
+        cursor += dim;
+      }
+    }
+
+    return { ...range, totalDays, todayPct, months, days };
+  }, [anchorDate, scale, today]);
+
+  const shiftDefs = useMemo(() => getShiftDefinitions(db.Dictionaries), [db.Dictionaries]);
+
+  const activeActions = useMemo(
+    () => db.Actions.filter((a) => !a.isArchived && a.isActive),
+    [db.Actions]
+  );
+
+  const getShiftMeta = (key: string) => {
+    const action = db.Actions.find((a) => !a.isArchived && (a.id === key || a.name === key));
+    if (action) {
+      return {
+        key: action.id,
+        label: action.name,
+        cls: ACTION_COLOR_STYLES[action.color] ?? ACTION_COLOR_STYLES.slate,
+        defaultHours: 8,
+        isActive: action.isActive,
+      };
+    }
+    return (
+      shiftDefs.find((d) => d.key === key) ?? {
+        key,
+        label: key,
+        cls: ACTION_COLOR_STYLES.slate,
+        defaultHours: 8,
+        isActive: true,
+      }
+    );
+  };
+
+  const visibleEmployees = useMemo(() => {
+    const list = db.Employees.filter(
+      (e) =>
+        !e.isArchived &&
+        e.status !== 'dismissed' &&
+        canAccessEmployeeByScope(session, perm.scope, e.id, e.allowedLocationIds, allLocIds)
+    );
+    list.sort((a, b) => {
+      if (a.id === session.employeeId && b.id !== session.employeeId) return -1;
+      if (b.id === session.employeeId && a.id !== session.employeeId) return 1;
+      return 0;
+    });
+    return list.slice(0, 20);
+  }, [db.Employees, session, perm.scope, allLocIds]);
+
+  const shiftMap = useMemo(() => {
+    const m = new Map<string, Shift>();
+    for (const s of db.Shifts) {
+      if (s.isArchived) continue;
+      m.set(`${s.employeeId}__${s.date}`, s);
+    }
+    return m;
+  }, [db.Shifts]);
+
+  const dailyLogLocMap = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const dl of db.DailyLogs) {
+      if (dl.isArchived || !dl.locationId) continue;
+      m.set(`${dl.employeeId}__${dl.date}`, dl.locationId);
+    }
+    return m;
+  }, [db.DailyLogs]);
+
+  const resolveLocationId = (employeeId: string, date: string, shift?: Shift): string => {
+    if (shift?.locationId) return shift.locationId;
+    const fromLog = dailyLogLocMap.get(`${employeeId}__${date}`);
+    if (fromLog) return fromLog;
+    if (shift && (shift.shiftType === 'vacation' || shift.shiftType === 'sick' || shift.shiftType === 'day_off')) {
+      return '';
+    }
+    const assign = db.LocationAssignments.find(
+      (la) =>
+        !la.isArchived &&
+        la.employeeId === employeeId &&
+        la.status !== 'completed' &&
+        la.startDate <= date &&
+        (!la.endDate || la.endDate >= date)
+    );
+    return assign?.locationId ?? '';
+  };
+
+  const activeLocations = useMemo(
+    () => db.Locations.filter((l) => !l.isArchived && l.status === 'active'),
+    [db.Locations]
+  );
+
+  const shiftsInWindowByEmp = useMemo(() => {
+    const empSet = new Set(visibleEmployees.map((e) => e.id));
+    const map = new Map<string, Shift[]>();
+    for (const s of db.Shifts) {
+      if (s.isArchived) continue;
+      if (!empSet.has(s.employeeId)) continue;
+      if (s.date < windowInfo.start || s.date > windowInfo.end) continue;
+      const list = map.get(s.employeeId) ?? [];
+      list.push(s);
+      map.set(s.employeeId, list);
+    }
+    for (const list of map.values()) {
+      list.sort((a, b) => a.date.localeCompare(b.date));
+    }
+    return map;
+  }, [db.Shifts, visibleEmployees, windowInfo.start, windowInfo.end]);
+
+  const totals = useMemo(() => {
+    let planned = 0;
+    let actual = 0;
+    let overtime = 0;
+    for (const list of shiftsInWindowByEmp.values()) {
+      for (const s of list) {
+        planned += s.plannedHours;
+        actual += s.actualHours;
+        if (s.actualHours > s.plannedHours) overtime += s.actualHours - s.plannedHours;
+      }
+    }
+    return { planned, actual, overtime };
+  }, [shiftsInWindowByEmp]);
+
+  const openCell = (employeeId: string, date: string) => {
+    if (!perm.canCreate && !perm.canEdit) return;
+    const existing = shiftMap.get(`${employeeId}__${date}`);
+    const defaultAction = activeActions[0] ?? db.Actions.find((a) => !a.isArchived);
+    setEditing(
+      existing
+        ? { ...existing, locationId: resolveLocationId(employeeId, date, existing) }
+        : {
+            employeeId,
+            date,
+            shiftType: defaultAction?.id ?? 'day',
+            plannedHours: 8,
+            actualHours: 0,
+            status: 'planned',
+            locationId: resolveLocationId(employeeId, date),
+            note: '',
+          }
+    );
+    setModalOpen(true);
+  };
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editing?.employeeId || !editing?.date) return;
+    const existing = editing.id ? db.Shifts.find((s) => s.id === editing.id) : null;
+    const record: Shift = existing
+      ? {
+          ...existing,
+          shiftType: editing.shiftType ?? 'day',
+          plannedHours: Number(editing.plannedHours ?? 0),
+          actualHours: Number(editing.actualHours ?? 0),
+          status: editing.status ?? 'planned',
+          locationId: editing.locationId ?? '',
+          note: editing.note ?? '',
+        }
+      : {
+          id: uid('sh'),
+          employeeId: editing.employeeId,
+          date: editing.date,
+          shiftType: editing.shiftType ?? 'day',
+          plannedHours: Number(editing.plannedHours ?? 8),
+          actualHours: Number(editing.actualHours ?? 0),
+          status: editing.status ?? 'planned',
+          locationId: editing.locationId ?? '',
+          note: editing.note ?? '',
+          version: 1,
+          updatedAt: nowIso(),
+          updatedBy: session.email,
+          isArchived: false,
+        };
+    const res = upsertRecord('Shifts', record);
+    if (res.ok) {
+      pushToast('success', 'Зайнятість збережено');
+      setModalOpen(false);
+    }
+  };
+
+  const handleExport = () => {
+    exportToCsv(
+      `employment_${scale}_${windowInfo.start}.csv`,
+      [
+        { key: 'employee', label: 'Співробітник' },
+        { key: 'date', label: 'Дата' },
+        { key: 'type', label: 'Вид зайнятості' },
+        { key: 'location', label: 'Локація' },
+        { key: 'planned', label: 'План (год)' },
+        { key: 'actual', label: 'Факт (год)' },
+        { key: 'overtime', label: 'Понаднормово (год)' },
+      ],
+      visibleEmployees.flatMap((emp) =>
+        (shiftsInWindowByEmp.get(emp.id) ?? []).map((s) => {
+          const locId = resolveLocationId(emp.id, s.date, s);
+          return {
+            employee: emp.fullName,
+            date: formatDateRu(s.date),
+            type: getShiftMeta(s.shiftType).label,
+            location: locId ? getLocationName(locId) : '',
+            planned: s.plannedHours,
+            actual: s.actualHours,
+            overtime: Math.max(0, s.actualHours - s.plannedHours),
+          };
+        })
+      )
+    );
+    pushToast('success', 'Табель експортовано у CSV');
+  };
+
+  const buildTimelineSegments = (empId: string) => {
+    const list = shiftsInWindowByEmp.get(empId) ?? [];
+    const segments: Array<{
+      id: string;
+      shiftType: string;
+      locationId: string;
+      startDate: string;
+      endDate: string;
+      daysCount: number;
+      hours: number;
+      overtime: number;
+    }> = [];
+
+    for (const s of list) {
+      const locId = resolveLocationId(empId, s.date, s);
+      const prev = segments[segments.length - 1];
+      const isConsecutive = prev && addDaysIso(prev.endDate, 1) === s.date;
+      if (isConsecutive && prev.shiftType === s.shiftType && prev.locationId === locId) {
+        prev.endDate = s.date;
+        prev.daysCount += 1;
+        prev.hours += s.actualHours || s.plannedHours;
+        if (s.actualHours > s.plannedHours) prev.overtime += s.actualHours - s.plannedHours;
+      } else {
+        segments.push({
+          id: s.id,
+          shiftType: s.shiftType,
+          locationId: locId,
+          startDate: s.date,
+          endDate: s.date,
+          daysCount: 1,
+          hours: s.actualHours || s.plannedHours,
+          overtime: Math.max(0, s.actualHours - s.plannedHours),
+        });
+      }
+    }
+
+    return segments;
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Графік і табель</h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            План: <strong className="tabular-nums text-slate-900 dark:text-slate-100">{totals.planned} год</strong> · Факт:{' '}
+            <strong className="tabular-nums text-slate-900 dark:text-slate-100">{totals.actual} год</strong> · Понаднормово:{' '}
+            <strong className="tabular-nums text-amber-600 dark:text-amber-400">+{totals.overtime} год</strong>
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {perm.canExport && (
+            <Button variant="secondary" size="sm" onClick={handleExport}>
+              <Download className="h-4 w-4" />
+              CSV
+            </Button>
+          )}
+          {perm.canCreate && (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => openCell(visibleEmployees[0]?.id ?? '', today)}
+            >
+              <Plus className="h-4 w-4" />
+              Додати зайнятість
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Calendar Card */}
+      <Card className="overflow-hidden">
+        {/* Toolbar matching VacationsView */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 px-4 py-3">
+          <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setAnchorDate(shiftAnchor(anchorDate, scale, -1))}
+              aria-label="Попередній період"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <span className="min-w-[140px] text-center text-sm font-bold text-slate-900 dark:text-slate-100">
+              {windowInfo.title}
+            </span>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setAnchorDate(shiftAnchor(anchorDate, scale, 1))}
+              aria-label="Наступний період"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => setAnchorDate(today)}>
+              Сьогодні
+            </Button>
+          </div>
+
+          <div className="flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-slate-800/80 p-1">
+            {(
+              [
+                ['month', 'Місяць'],
+                ['quarter', 'Квартал'],
+                ['year', 'Рік'],
+              ] as const
+            ).map(([s, label]) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => setScale(s)}
+                className={cn(
+                  'rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap',
+                  scale === s
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400'
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Calendar Body */}
+        {scale === 'month' ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400">
+                <tr>
+                  <th className="sticky left-0 z-20 min-w-[220px] bg-slate-50 dark:bg-slate-800 px-4 py-3 font-medium border-r border-slate-200 dark:border-slate-800">
+                    Співробітник
+                  </th>
+                  {windowInfo.days.map((d) => (
+                    <th
+                      key={d.iso}
+                      className={cn(
+                        'min-w-[132px] px-2 py-2.5 text-center font-medium tabular-nums border-r border-slate-200/60 dark:border-slate-800/60',
+                        d.isWeekend && 'bg-slate-200/40 dark:bg-slate-900/50',
+                        d.isToday && 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold'
+                      )}
+                    >
+                      <div>{String(d.dayNum).padStart(2, '0')}</div>
+                      <div className="text-[10px] font-normal lowercase opacity-80">
+                        {d.isToday ? 'сьогодні' : d.weekday}
+                      </div>
+                    </th>
+                  ))}
+                  <th className="min-w-[90px] px-3 py-3 text-right font-medium">Разом</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                {visibleEmployees.map((emp) => {
+                  const isCurrentUser = emp.id === session.employeeId;
+                  let empHours = 0;
+                  let empOver = 0;
+                  return (
+                    <tr
+                      key={emp.id}
+                      className={cn(
+                        'hover:bg-slate-50/70 dark:hover:bg-slate-800/25',
+                        isCurrentUser && 'bg-indigo-500/[0.04]'
+                      )}
+                    >
+                      <td
+                        className={cn(
+                          'sticky left-0 z-10 px-4 py-2.5 border-r border-slate-200 dark:border-slate-800',
+                          isCurrentUser
+                            ? 'bg-indigo-50 dark:bg-slate-900 border-l-2 border-l-indigo-500'
+                            : 'bg-white dark:bg-slate-900'
+                        )}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => openEmployeeModal(emp.id)}
+                          className="flex items-center gap-2 text-left hover:opacity-80 transition-opacity cursor-pointer group w-full min-w-0"
+                        >
+                          <Avatar name={emp.fullName} size="sm" />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-medium text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 truncate max-w-[135px]">
+                                {formatShortName(emp.fullName)}
+                              </span>
+                              {isCurrentUser && (
+                                <span className="shrink-0 rounded bg-indigo-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:text-indigo-300">
+                                  Ви
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-slate-500 truncate max-w-[160px]">{emp.roleTitle}</div>
+                          </div>
+                        </button>
+                      </td>
+                      {windowInfo.days.map((d) => {
+                        const s = shiftMap.get(`${emp.id}__${d.iso}`);
+                        if (s) {
+                          empHours += s.actualHours || s.plannedHours;
+                          if (s.actualHours > s.plannedHours) empOver += s.actualHours - s.plannedHours;
+                        }
+                        const locId = s ? resolveLocationId(emp.id, d.iso, s) : '';
+                        const locName = locId ? getLocationName(locId) : '';
+                        return (
+                          <td
+                            key={d.iso}
+                            className={cn(
+                              'px-1.5 py-2 text-center border-r border-slate-100 dark:border-slate-800/50',
+                              d.isWeekend && 'bg-slate-100/50 dark:bg-slate-950/35',
+                              d.isToday && 'bg-emerald-500/[0.06]'
+                            )}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => openCell(emp.id, d.iso)}
+                              title={s && locName ? `${getShiftMeta(s.shiftType).label} · ${locName}` : undefined}
+                              className={cn(
+                                'w-full max-w-[150px] rounded-md border px-2 py-2 transition-colors cursor-pointer',
+                                s
+                                  ? getShiftMeta(s.shiftType).cls
+                                  : 'border-dashed border-slate-200 dark:border-slate-800 text-slate-400 hover:border-indigo-500/40'
+                              )}
+                            >
+                              {s ? (
+                                <>
+                                  <div className="text-[11px] font-semibold leading-tight truncate">
+                                    {getShiftMeta(s.shiftType).label}
+                                  </div>
+                                  <div className="mt-1 flex items-center justify-center gap-1 text-[10px] opacity-85 min-w-0">
+                                    {locName && locName !== '—' ? (
+                                      <>
+                                        <MapPin className="h-2.5 w-2.5 shrink-0" />
+                                        <span className="truncate">{locName}</span>
+                                      </>
+                                    ) : (
+                                      <span className="opacity-60">—</span>
+                                    )}
+                                  </div>
+                                </>
+                              ) : (
+                                <span className="text-[11px]">+</span>
+                              )}
+                            </button>
+                          </td>
+                        );
+                      })}
+                      <td className="px-3 py-2.5 text-right tabular-nums">
+                        <div className="font-semibold text-slate-900 dark:text-slate-100">{empHours} год</div>
+                        {empOver > 0 && (
+                          <div className="text-[11px] text-amber-600 dark:text-amber-400">+{empOver} год</div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <div className={cn('w-full', scale === 'quarter' ? 'min-w-[880px]' : 'min-w-[1040px]')}>
+              {/* Header row */}
+              <div className="flex border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                <div className="w-60 shrink-0 px-4 py-2.5 border-r border-slate-200 dark:border-slate-800 sticky left-0 bg-slate-50 dark:bg-slate-800/95 z-20">
+                  Співробітник
+                </div>
+                <div className="relative flex-1 min-w-0 h-9">
+                  {windowInfo.months.map((m, idx) => (
+                    <div
+                      key={`${m.label}-${idx}`}
+                      style={{ left: `${m.leftPct}%`, width: `${m.widthPct}%` }}
+                      className="absolute top-0 bottom-0 flex items-center justify-center border-r border-slate-200 dark:border-slate-800 last:border-r-0 uppercase tracking-wide"
+                    >
+                      {m.label}
+                    </div>
+                  ))}
+                </div>
+                <div className="w-[90px] shrink-0 px-3 py-2.5 text-right border-l border-slate-200 dark:border-slate-800">
+                  Разом
+                </div>
+              </div>
+
+              {/* Employee timeline rows */}
+              <div className="divide-y divide-slate-200/80 dark:divide-slate-800/80">
+                {visibleEmployees.map((emp) => {
+                  const isCurrentUser = emp.id === session.employeeId;
+                  const segments = buildTimelineSegments(emp.id);
+                  const empHours = segments.reduce((sum, seg) => sum + seg.hours, 0);
+                  const empOver = segments.reduce((sum, seg) => sum + seg.overtime, 0);
+
+                  return (
+                    <div
+                      key={emp.id}
+                      className={cn(
+                        'flex items-stretch min-h-[54px] hover:bg-slate-50/70 dark:hover:bg-slate-800/25',
+                        isCurrentUser && 'bg-indigo-500/[0.04]'
+                      )}
+                    >
+                      <div
+                        className={cn(
+                          'w-60 shrink-0 px-4 py-2.5 border-r border-slate-200 dark:border-slate-800 sticky left-0 z-10 flex items-center gap-2',
+                          isCurrentUser
+                            ? 'bg-indigo-50 dark:bg-slate-900 border-l-2 border-l-indigo-500'
+                            : 'bg-white dark:bg-slate-900'
+                        )}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => openEmployeeModal(emp.id)}
+                          className="flex items-center gap-2 text-left hover:opacity-80 transition-opacity cursor-pointer group w-full min-w-0"
+                        >
+                          <Avatar name={emp.fullName} size="sm" />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 truncate max-w-[135px]">
+                                {formatShortName(emp.fullName)}
+                              </span>
+                              {isCurrentUser && (
+                                <span className="shrink-0 rounded bg-indigo-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:text-indigo-300">
+                                  Ви
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-slate-500 truncate max-w-[160px]">{emp.roleTitle}</div>
+                          </div>
+                        </button>
+                      </div>
+
+                      <div className="relative flex-1 min-w-0">
+                        {/* Month gridlines */}
+                        <div className="absolute inset-0 pointer-events-none">
+                          {windowInfo.months.map((m, idx) => (
+                            <div
+                              key={`${m.label}-${idx}`}
+                              style={{ left: `${m.leftPct}%`, width: `${m.widthPct}%` }}
+                              className="absolute top-0 bottom-0 border-r border-slate-100 dark:border-slate-800/60 last:border-r-0"
+                            />
+                          ))}
+                        </div>
+
+                        {/* Today vertical marker */}
+                        {windowInfo.todayPct !== null && (
+                          <div
+                            style={{ left: `${windowInfo.todayPct}%` }}
+                            className="absolute top-0 bottom-0 w-px bg-emerald-500/80 z-10 pointer-events-none"
+                          />
+                        )}
+
+                        {/* Shift bars */}
+                        {segments.map((seg) => {
+                          const meta = getShiftMeta(seg.shiftType);
+                          const locName = seg.locationId ? getLocationName(seg.locationId) : '';
+                          const startOffset = diffDays(windowInfo.start, seg.startDate);
+                          const leftPct = (startOffset / windowInfo.totalDays) * 100;
+                          const widthPct = Math.max((seg.daysCount / windowInfo.totalDays) * 100, 0.9);
+                          const dateLabel =
+                            seg.startDate === seg.endDate
+                              ? formatDateRu(seg.startDate)
+                              : `${formatDateRu(seg.startDate)} — ${formatDateRu(seg.endDate)} (${seg.daysCount} дн.)`;
+                          const titleText = `${formatShortName(emp.fullName)}: ${meta.label}${locName && locName !== '—' ? ` · ${locName}` : ''} · ${dateLabel} · ${seg.hours} год`;
+
+                          return (
+                            <button
+                              key={seg.id}
+                              type="button"
+                              title={titleText}
+                              onClick={() => openCell(emp.id, seg.startDate)}
+                              style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+                              className={cn(
+                                'absolute top-2 bottom-2 z-10 flex items-center gap-1 rounded-md border px-1.5 text-left text-[10px] font-medium transition-opacity hover:opacity-90 overflow-hidden whitespace-nowrap cursor-pointer',
+                                meta.cls
+                              )}
+                            >
+                              {widthPct >= 4 && (
+                                <span className="truncate">
+                                  {meta.label}
+                                  {widthPct >= 10 && locName && locName !== '—' ? ` · ${locName}` : ''}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="w-[90px] shrink-0 px-3 py-2.5 text-right tabular-nums border-l border-slate-200 dark:border-slate-800 flex flex-col justify-center">
+                        <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">{empHours} год</div>
+                        {empOver > 0 && (
+                          <div className="text-[11px] text-amber-600 dark:text-amber-400">+{empOver} год</div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Legend footer matching VacationsView */}
+        <div className="flex flex-wrap items-center gap-4 border-t border-slate-200 dark:border-slate-800 px-4 py-2.5 text-[11px] text-slate-600 dark:text-slate-400 bg-slate-50/50 dark:bg-slate-900/50">
+          {activeActions.map((act) => (
+            <span key={act.id} className="inline-flex items-center gap-1.5">
+              <span
+                className={cn(
+                  'inline-flex h-2.5 w-4 rounded-sm border',
+                  ACTION_COLOR_STYLES[act.color] ?? ACTION_COLOR_STYLES.slate
+                )}
+              />
+              {act.name}
+            </span>
+          ))}
+          {windowInfo.todayPct !== null && (
+            <span className="inline-flex items-center gap-1.5 ml-auto text-emerald-600 dark:text-emerald-400">
+              <span className="h-3 w-0.5 bg-emerald-500" />
+              Сьогодні ({formatShortDateRu(today)})
+            </span>
+          )}
+        </div>
+      </Card>
+
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title="Редагування зайнятості"
+        subtitle={editing?.employeeId ? `${getEmployeeName(editing.employeeId)} · ${formatDateRu(editing.date)}` : ''}
+        size="sm"
+      >
+        <form onSubmit={handleSave} className="space-y-4">
+          <Field label="Співробітник">
+            <Select
+              value={editing?.employeeId ?? ''}
+              onChange={(e) => setEditing({ ...editing, employeeId: e.target.value })}
+            >
+              {db.Employees.filter((e) => !e.isArchived).map((e) => (
+                <option key={e.id} value={e.id}>
+                  {formatShortName(e.fullName)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Дата">
+              <Input type="date" value={editing?.date ?? today} onChange={(e) => setEditing({ ...editing, date: e.target.value })} />
+            </Field>
+            <Field label="Дія / Вид робіт">
+              <Select
+                value={editing?.shiftType ?? activeActions[0]?.id ?? ''}
+                onChange={(e) => {
+                  const nextKey = e.target.value;
+                  setEditing({
+                    ...editing,
+                    shiftType: nextKey,
+                  });
+                }}
+              >
+                {activeActions.map((act) => (
+                  <option key={act.id} value={act.id}>
+                    {act.name}
+                  </option>
+                ))}
+                {editing?.shiftType && !activeActions.some((act) => act.id === editing.shiftType) && (
+                  <option value={editing.shiftType}>{getShiftMeta(editing.shiftType).label}</option>
+                )}
+              </Select>
+            </Field>
+          </div>
+          <Field label="Локація">
+            <Select
+              value={editing?.locationId ?? ''}
+              onChange={(e) => setEditing({ ...editing, locationId: e.target.value })}
+            >
+              <option value="">Без локації</option>
+              {activeLocations.map((loc) => (
+                <option key={loc.id} value={loc.id}>
+                  {loc.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Примітка">
+            <Textarea rows={2} value={editing?.note ?? ''} onChange={(e) => setEditing({ ...editing, note: e.target.value })} />
+          </Field>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>
+              Скасувати
+            </Button>
+            <Button type="submit" variant="primary">
+              Зберегти
+            </Button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
