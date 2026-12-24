@@ -427,7 +427,7 @@ function applyPulledRows(key: ProjectSheetKey, rows: string[][], currentDb: Data
           usersRoles.push({
             id: uid('ur'),
             employeeId: o.id,
-            email: o.email || `${o.id}@staffsystem.local`,
+            email: o.email || `${o.id}@sy5.com`,
             systemRole: o.systemRole,
             allowedModules: '*',
             allowedLocationIds: o.allowedLocationIds || '*',
@@ -864,7 +864,7 @@ export function applyOrehImport(
     newUserRoles.push({
       id: uid('ur'),
       employeeId: empId,
-      email: `${empId}@staffsystem.local`,
+      email: `${empId}@sy5.com`,
       systemRole: 'employee',
       allowedModules: '*',
       allowedLocationIds: '*',

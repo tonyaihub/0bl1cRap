@@ -71,6 +71,50 @@ export function loadLocalDb(fallback: () => DatabaseState): DatabaseState {
           merged.Dictionaries = [...merged.Dictionaries, ...defaultShiftTypes];
         }
       }
+      const replaceDomain = (val?: string) =>
+        typeof val === 'string'
+          ? val.replace(/@(staffsystem|company)\.local\b/gi, '@sy5.com')
+          : val;
+      let emailMigrated = false;
+      const migrateEmail = (val?: string): string => {
+        const next = replaceDomain(val) ?? '';
+        if (next !== (val ?? '')) emailMigrated = true;
+        return next;
+      };
+      if (Array.isArray(merged.Employees)) {
+        merged.Employees = merged.Employees.map((e) => ({
+          ...e,
+          email: migrateEmail(e.email),
+          updatedBy: migrateEmail(e.updatedBy),
+        }));
+      }
+      if (Array.isArray(merged.UsersRoles)) {
+        merged.UsersRoles = merged.UsersRoles.map((u) => ({
+          ...u,
+          email: migrateEmail(u.email),
+          updatedBy: migrateEmail(u.updatedBy),
+        }));
+      }
+      if (Array.isArray(merged.AuditLog)) {
+        merged.AuditLog = merged.AuditLog.map((a) => ({
+          ...a,
+          actorEmail: migrateEmail(a.actorEmail),
+        }));
+      }
+      const migrateUpdatedBy = <T extends { updatedBy: string }>(list: T[] | undefined): T[] | undefined =>
+        Array.isArray(list) ? list.map((r) => ({ ...r, updatedBy: migrateEmail(r.updatedBy) })) : list;
+      merged.Locations = migrateUpdatedBy(merged.Locations) ?? [];
+      merged.Actions = migrateUpdatedBy(merged.Actions) ?? [];
+      merged.DailyLogs = migrateUpdatedBy(merged.DailyLogs) ?? [];
+      merged.LocationAssignments = migrateUpdatedBy(merged.LocationAssignments) ?? [];
+      merged.Shifts = migrateUpdatedBy(merged.Shifts) ?? [];
+      merged.Assets = migrateUpdatedBy(merged.Assets) ?? [];
+      merged.Vacations = migrateUpdatedBy(merged.Vacations) ?? [];
+      merged.Dictionaries = migrateUpdatedBy(merged.Dictionaries) ?? [];
+      merged.RolePermissions = migrateUpdatedBy(merged.RolePermissions) ?? [];
+      if (emailMigrated) {
+        saveLocalDb(merged);
+      }
       return merged;
     }
   } catch {

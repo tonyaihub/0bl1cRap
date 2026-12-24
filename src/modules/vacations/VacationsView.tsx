@@ -147,6 +147,7 @@ export function VacationsView() {
   const [archiveTarget, setArchiveTarget] = useState<Vacation | null>(null);
   const [form, setForm] = useState<Partial<Vacation>>({});
   const [formError, setFormError] = useState('');
+  const [kpiModal, setKpiModal] = useState<'active' | 'upcoming' | 'nearest' | null>(null);
 
   const employeesMap = useMemo(() => {
     const map = new Map<string, (typeof db.Employees)[number]>();
@@ -218,22 +219,22 @@ export function VacationsView() {
       });
   }, [scopedVacations, search, statusFilter, typeFilter, getEmployeeName, employeesMap]);
 
+  const upcomingVacations = useMemo(
+    () =>
+      scopedVacations
+        .filter((x) => x.computedStatus === 'planned' || x.computedStatus === 'approved')
+        .sort((a, b) => a.record.startDate.localeCompare(b.record.startDate)),
+    [scopedVacations]
+  );
+
   // KPI metrics
   const kpis = useMemo(() => {
     const active = currentVacations.length;
-    const upcoming = scopedVacations.filter(
-      (x) => x.computedStatus === 'planned' || x.computedStatus === 'approved'
-    ).length;
+    const upcoming = upcomingVacations.length;
     const nearestReturn = currentVacations[0]?.record.endDate ?? null;
-    const nextStart =
-      scopedVacations
-        .filter((x) => x.computedStatus === 'planned' || x.computedStatus === 'approved')
-        .sort((a, b) => a.record.startDate.localeCompare(b.record.startDate))[0]?.record.startDate ?? null;
-    const totalDays = filtered
-      .filter((x) => x.computedStatus !== 'cancelled')
-      .reduce((sum, x) => sum + diffDaysInclusive(x.record.startDate, x.record.endDate), 0);
-    return { active, upcoming, nearestReturn, nextStart, totalDays };
-  }, [currentVacations, scopedVacations, filtered]);
+    const nextStart = upcomingVacations[0]?.record.startDate ?? null;
+    return { active, upcoming, nearestReturn, nextStart };
+  }, [currentVacations, upcomingVacations]);
 
   // Timeline window calculations
   const windowInfo = useMemo(() => {
@@ -462,19 +463,19 @@ export function VacationsView() {
       </div>
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <Card className="p-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+        <Card className="p-4" onClick={() => setKpiModal('active')}>
           <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
             <span>Зараз у відпустці</span>
             <Palmtree className="h-4 w-4 text-emerald-500" />
           </div>
           <div className="mt-2 text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{kpis.active}</div>
         </Card>
-        <Card className="p-4">
+        <Card className="p-4" onClick={() => setKpiModal('upcoming')}>
           <div className="text-xs text-slate-500 dark:text-slate-400">Заплановано</div>
           <div className="mt-2 text-2xl font-bold tabular-nums text-indigo-600 dark:text-indigo-400">{kpis.upcoming}</div>
         </Card>
-        <Card className="p-4">
+        <Card className="p-4" onClick={() => setKpiModal('nearest')}>
           <div className="text-xs text-slate-500 dark:text-slate-400">
             {kpis.nearestReturn ? 'Найближчий вихід' : 'Найближчий старт'}
           </div>
@@ -485,10 +486,6 @@ export function VacationsView() {
                 ? formatDateRu(kpis.nextStart)
                 : '—'}
           </div>
-        </Card>
-        <Card className="p-4">
-          <div className="text-xs text-slate-500 dark:text-slate-400">Днів за фільтром</div>
-          <div className="mt-2 text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100">{kpis.totalDays}</div>
         </Card>
       </div>
 
@@ -1079,6 +1076,121 @@ export function VacationsView() {
             </div>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(kpiModal)}
+        onClose={() => setKpiModal(null)}
+        title={
+          kpiModal === 'active'
+            ? `Зараз у відпустці (${currentVacations.length})`
+            : kpiModal === 'upcoming'
+              ? `Заплановані відпустки (${upcomingVacations.length})`
+              : kpis.nearestReturn
+                ? 'Найближчі виходи з відпустки'
+                : 'Найближчі старти відпусток'
+        }
+        size="lg"
+      >
+        {(() => {
+          const items =
+            kpiModal === 'active'
+              ? currentVacations
+              : kpiModal === 'upcoming'
+                ? upcomingVacations
+                : kpis.nearestReturn
+                  ? currentVacations
+                  : upcomingVacations;
+
+          if (items.length === 0) {
+            return (
+              <div className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+                {kpiModal === 'active'
+                  ? 'Наразі ніхто не перебуває у відпустці.'
+                  : 'Запланованих відпусток поки немає.'}
+              </div>
+            );
+          }
+
+          return (
+            <div className="space-y-2.5 max-h-[60vh] overflow-y-auto pr-1">
+              {items.map(({ record: v, computedStatus }) => {
+                const emp = employeesMap.get(v.employeeId);
+                const fullName = emp?.fullName ?? '—';
+                const days = diffDaysInclusive(v.startDate, v.endDate);
+                const daysLeft = diffDays(today, v.endDate);
+                const daysToStart = diffDays(today, v.startDate);
+                const returnDate = addDaysIso(v.endDate, 1);
+
+                return (
+                  <div
+                    key={v.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 p-3.5"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Avatar name={fullName} size="md" />
+                      <div className="min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setKpiModal(null);
+                            openEmployeeModal(v.employeeId);
+                          }}
+                          className="text-sm font-semibold text-slate-900 dark:text-slate-100 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer text-left truncate block"
+                        >
+                          {formatShortName(fullName)}
+                        </button>
+                        <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                          {[emp?.rank, emp?.callsign, VACATION_TYPE_LABELS[v.vacationType]].filter(Boolean).join(' · ')}
+                        </div>
+                        <div className="mt-1 text-xs tabular-nums text-slate-700 dark:text-slate-300">
+                          {formatDateRu(v.startDate)} — {formatDateRu(v.endDate)} ({days} дн.)
+                          {kpiModal === 'nearest' && computedStatus === 'active' && (
+                            <span className="ml-2 text-emerald-600 dark:text-emerald-400 font-medium">
+                              Вихід: {formatDateRu(returnDate)}
+                            </span>
+                          )}
+                        </div>
+                        {v.note && (
+                          <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{v.note}</div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      {computedStatus === 'active' ? (
+                        <StatusTag tone="emerald">
+                          {daysLeft === 0 ? 'Останній день' : `Залишилось ${daysLeft + 1} дн.`}
+                        </StatusTag>
+                      ) : (
+                        <StatusTag tone={computedStatus === 'approved' ? 'indigo' : 'sky'}>
+                          {daysToStart === 0
+                            ? 'Сьогодні'
+                            : daysToStart === 1
+                              ? 'Завтра'
+                              : `Через ${daysToStart} дн.`}
+                        </StatusTag>
+                      )}
+                      {perm.canEdit && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            setKpiModal(null);
+                            openEdit(v);
+                          }}
+                          title="Редагувати"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })()}
       </Modal>
 
       <ConfirmDialog

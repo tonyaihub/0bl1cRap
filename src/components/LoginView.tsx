@@ -7,7 +7,7 @@ export function LoginView() {
   const { hasCredentials, login, setupFirstAdmin, settings, toggleTheme } = useApp();
 
   const isSetupMode = !hasCredentials;
-  const [email, setEmail] = useState(isSetupMode ? 'admin@staffsystem.local' : '');
+  const [email, setEmail] = useState(isSetupMode ? 'admin@sy5.com' : '');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -82,7 +82,7 @@ export function LoginView() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@company.local"
+                  placeholder="name@sy5.com"
                   className="pl-9"
                 />
               </div>

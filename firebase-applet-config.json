@@ -3,6 +3,7 @@
   "appId": "1:241437961636:web:096520aee0889fc3586531",
   "apiKey": "AIzaSyCdaG37NoK4i8NAUx5n1FtDzplNYI-W5eU",
   "authDomain": "robotic-habitat-73zd3.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-staffsystem-8b24dd9e-0025-415a-8665-47d1881f16dd",
   "storageBucket": "robotic-habitat-73zd3.firebasestorage.app",
   "messagingSenderId": "241437961636",
   "measurementId": "",

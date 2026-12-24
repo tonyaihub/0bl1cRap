@@ -4,7 +4,7 @@ import { SHEET_COLUMNS } from '../../core/schemas';
 export const assetsManifest: ModuleManifest = {
   id: 'assets',
   nameKey: 'navAssets',
-  defaultName: 'Майно та доступи',
+  defaultName: 'Майно',
   icon: 'Package',
   route: 'assets',
   sheetName: 'Assets',

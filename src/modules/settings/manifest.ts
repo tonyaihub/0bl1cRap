@@ -4,7 +4,7 @@ import { SHEET_COLUMNS } from '../../core/schemas';
 export const settingsManifest: ModuleManifest = {
   id: 'settings',
   nameKey: 'navSettings',
-  defaultName: 'Довідники та налаштування',
+  defaultName: 'Налаштування',
   icon: 'Settings',
   route: 'settings',
   sheetName: 'Dictionaries',

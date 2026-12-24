@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, MapPin, Plus, Trash2 } from 'lucide-react';
 import { Shift } from '../../core/types';
 import { useApp } from '../../core/appContext';
@@ -89,6 +89,14 @@ export function ShiftsView() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Partial<Shift> | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Shift | null>(null);
+  const [scrollToTodayNonce, setScrollToTodayNonce] = useState(0);
+
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const stickyHeaderRef = useRef<HTMLTableCellElement | null>(null);
+  const todayHeaderRef = useRef<HTMLTableCellElement | null>(null);
+  const stickyTimelineHeaderRef = useRef<HTMLDivElement | null>(null);
+  const timelineHeaderTrackRef = useRef<HTMLDivElement | null>(null);
+  const lastScrolledNonceRef = useRef(0);
 
   const windowInfo = useMemo(() => {
     const range = getWindowRange(anchorDate, scale);
@@ -131,6 +139,43 @@ export function ShiftsView() {
 
     return { ...range, totalDays, todayPct, months, days };
   }, [anchorDate, scale, today]);
+
+  const handleGoToday = () => {
+    setAnchorDate(today);
+    setScrollToTodayNonce((n) => n + 1);
+  };
+
+  useEffect(() => {
+    if (scrollToTodayNonce === 0) return;
+    if (lastScrolledNonceRef.current === scrollToTodayNonce) return;
+    if (windowInfo.todayPct === null) return;
+
+    const rafId = window.requestAnimationFrame(() => {
+      const container = scrollContainerRef.current;
+      if (!container) return;
+
+      if (scale === 'month') {
+        const th = todayHeaderRef.current;
+        if (!th) return;
+        const stickyWidth = stickyHeaderRef.current?.offsetWidth ?? 0;
+        const visibleWidth = container.clientWidth - stickyWidth;
+        const targetLeft = th.offsetLeft - stickyWidth - Math.max(0, (visibleWidth - th.offsetWidth) / 2);
+        container.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+      } else {
+        const track = timelineHeaderTrackRef.current;
+        if (!track) return;
+        const stickyWidth = stickyTimelineHeaderRef.current?.offsetWidth ?? 0;
+        const todayX = (windowInfo.todayPct! / 100) * track.offsetWidth;
+        const visibleWidth = container.clientWidth - stickyWidth;
+        const targetLeft = todayX - Math.max(0, visibleWidth / 2);
+        container.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+      }
+
+      lastScrolledNonceRef.current = scrollToTodayNonce;
+    });
+
+    return () => window.cancelAnimationFrame(rafId);
+  }, [scrollToTodayNonce, scale, windowInfo.start, windowInfo.todayPct]);
 
   const shiftDefs = useMemo(() => getShiftDefinitions(db.Dictionaries), [db.Dictionaries]);
 
@@ -234,20 +279,6 @@ export function ShiftsView() {
     return map;
   }, [db.Shifts, visibleEmployees, windowInfo.start, windowInfo.end]);
 
-  const totals = useMemo(() => {
-    let planned = 0;
-    let actual = 0;
-    let overtime = 0;
-    for (const list of shiftsInWindowByEmp.values()) {
-      for (const s of list) {
-        planned += s.plannedHours;
-        actual += s.actualHours;
-        if (s.actualHours > s.plannedHours) overtime += s.actualHours - s.plannedHours;
-      }
-    }
-    return { planned, actual, overtime };
-  }, [shiftsInWindowByEmp]);
-
   const openCell = (employeeId: string, date: string) => {
     if (!perm.canCreate && !perm.canEdit) return;
     const existing = shiftMap.get(`${employeeId}__${date}`);
@@ -322,9 +353,6 @@ export function ShiftsView() {
         { key: 'date', label: 'Дата' },
         { key: 'type', label: 'Вид зайнятості' },
         { key: 'location', label: 'Локація' },
-        { key: 'planned', label: 'План (год)' },
-        { key: 'actual', label: 'Факт (год)' },
-        { key: 'overtime', label: 'Понаднормово (год)' },
       ],
       visibleEmployees.flatMap((emp) =>
         (shiftsInWindowByEmp.get(emp.id) ?? []).map((s) => {
@@ -334,9 +362,6 @@ export function ShiftsView() {
             date: formatDateRu(s.date),
             type: getShiftMeta(s.shiftType).label,
             location: locId ? getLocationName(locId) : '',
-            planned: s.plannedHours,
-            actual: s.actualHours,
-            overtime: Math.max(0, s.actualHours - s.plannedHours),
           };
         })
       )
@@ -353,8 +378,6 @@ export function ShiftsView() {
       startDate: string;
       endDate: string;
       daysCount: number;
-      hours: number;
-      overtime: number;
     }> = [];
 
     for (const s of list) {
@@ -364,8 +387,6 @@ export function ShiftsView() {
       if (isConsecutive && prev.shiftType === s.shiftType && prev.locationId === locId) {
         prev.endDate = s.date;
         prev.daysCount += 1;
-        prev.hours += s.actualHours || s.plannedHours;
-        if (s.actualHours > s.plannedHours) prev.overtime += s.actualHours - s.plannedHours;
       } else {
         segments.push({
           id: s.id,
@@ -374,8 +395,6 @@ export function ShiftsView() {
           startDate: s.date,
           endDate: s.date,
           daysCount: 1,
-          hours: s.actualHours || s.plannedHours,
-          overtime: Math.max(0, s.actualHours - s.plannedHours),
         });
       }
     }
@@ -387,12 +406,7 @@ export function ShiftsView() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Графік і табель</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            План: <strong className="tabular-nums text-slate-900 dark:text-slate-100">{totals.planned} год</strong> · Факт:{' '}
-            <strong className="tabular-nums text-slate-900 dark:text-slate-100">{totals.actual} год</strong> · Понаднормово:{' '}
-            <strong className="tabular-nums text-amber-600 dark:text-amber-400">+{totals.overtime} год</strong>
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Графік</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {perm.canExport && (
@@ -438,7 +452,7 @@ export function ShiftsView() {
             >
               <ChevronRight className="h-4 w-4" />
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => setAnchorDate(today)}>
+            <Button variant="ghost" size="sm" onClick={handleGoToday}>
               Сьогодні
             </Button>
           </div>
@@ -470,16 +484,20 @@ export function ShiftsView() {
 
         {/* Calendar Body */}
         {scale === 'month' ? (
-          <div className="overflow-x-auto">
+          <div ref={scrollContainerRef} className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400">
                 <tr>
-                  <th className="sticky left-0 z-20 min-w-[220px] bg-slate-50 dark:bg-slate-800 px-4 py-3 font-medium border-r border-slate-200 dark:border-slate-800">
+                  <th
+                    ref={stickyHeaderRef}
+                    className="sticky left-0 z-20 min-w-[220px] bg-slate-50 dark:bg-slate-800 px-4 py-3 font-medium border-r border-slate-200 dark:border-slate-800"
+                  >
                     Співробітник
                   </th>
                   {windowInfo.days.map((d) => (
                     <th
                       key={d.iso}
+                      ref={d.isToday ? todayHeaderRef : undefined}
                       className={cn(
                         'min-w-[132px] px-2 py-2.5 text-center font-medium tabular-nums border-r border-slate-200/60 dark:border-slate-800/60',
                         d.isWeekend && 'bg-slate-200/40 dark:bg-slate-900/50',
@@ -492,14 +510,11 @@ export function ShiftsView() {
                       </div>
                     </th>
                   ))}
-                  <th className="min-w-[90px] px-3 py-3 text-right font-medium">Разом</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                 {visibleEmployees.map((emp) => {
                   const isCurrentUser = emp.id === session.employeeId;
-                  let empHours = 0;
-                  let empOver = 0;
                   return (
                     <tr
                       key={emp.id}
@@ -539,10 +554,6 @@ export function ShiftsView() {
                       </td>
                       {windowInfo.days.map((d) => {
                         const s = shiftMap.get(`${emp.id}__${d.iso}`);
-                        if (s) {
-                          empHours += s.actualHours || s.plannedHours;
-                          if (s.actualHours > s.plannedHours) empOver += s.actualHours - s.plannedHours;
-                        }
                         const locId = s ? resolveLocationId(emp.id, d.iso, s) : '';
                         const locName = locId ? getLocationName(locId) : '';
                         return (
@@ -588,12 +599,6 @@ export function ShiftsView() {
                           </td>
                         );
                       })}
-                      <td className="px-3 py-2.5 text-right tabular-nums">
-                        <div className="font-semibold text-slate-900 dark:text-slate-100">{empHours} год</div>
-                        {empOver > 0 && (
-                          <div className="text-[11px] text-amber-600 dark:text-amber-400">+{empOver} год</div>
-                        )}
-                      </td>
                     </tr>
                   );
                 })}
@@ -601,14 +606,17 @@ export function ShiftsView() {
             </table>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div ref={scrollContainerRef} className="overflow-x-auto">
             <div className={cn('w-full', scale === 'quarter' ? 'min-w-[880px]' : 'min-w-[1040px]')}>
               {/* Header row */}
               <div className="flex border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                <div className="w-60 shrink-0 px-4 py-2.5 border-r border-slate-200 dark:border-slate-800 sticky left-0 bg-slate-50 dark:bg-slate-800/95 z-20">
+                <div
+                  ref={stickyTimelineHeaderRef}
+                  className="w-60 shrink-0 px-4 py-2.5 border-r border-slate-200 dark:border-slate-800 sticky left-0 bg-slate-50 dark:bg-slate-800/95 z-20"
+                >
                   Співробітник
                 </div>
-                <div className="relative flex-1 min-w-0 h-9">
+                <div ref={timelineHeaderTrackRef} className="relative flex-1 min-w-0 h-9">
                   {windowInfo.months.map((m, idx) => (
                     <div
                       key={`${m.label}-${idx}`}
@@ -619,9 +627,6 @@ export function ShiftsView() {
                     </div>
                   ))}
                 </div>
-                <div className="w-[90px] shrink-0 px-3 py-2.5 text-right border-l border-slate-200 dark:border-slate-800">
-                  Разом
-                </div>
               </div>
 
               {/* Employee timeline rows */}
@@ -629,8 +634,6 @@ export function ShiftsView() {
                 {visibleEmployees.map((emp) => {
                   const isCurrentUser = emp.id === session.employeeId;
                   const segments = buildTimelineSegments(emp.id);
-                  const empHours = segments.reduce((sum, seg) => sum + seg.hours, 0);
-                  const empOver = segments.reduce((sum, seg) => sum + seg.overtime, 0);
 
                   return (
                     <div
@@ -701,7 +704,7 @@ export function ShiftsView() {
                             seg.startDate === seg.endDate
                               ? formatDateRu(seg.startDate)
                               : `${formatDateRu(seg.startDate)} — ${formatDateRu(seg.endDate)} (${seg.daysCount} дн.)`;
-                          const titleText = `${formatShortName(emp.fullName)}: ${meta.label}${locName && locName !== '—' ? ` · ${locName}` : ''} · ${dateLabel} · ${seg.hours} год`;
+                          const titleText = `${formatShortName(emp.fullName)}: ${meta.label}${locName && locName !== '—' ? ` · ${locName}` : ''} · ${dateLabel}`;
 
                           return (
                             <button
@@ -724,13 +727,6 @@ export function ShiftsView() {
                             </button>
                           );
                         })}
-                      </div>
-
-                      <div className="w-[90px] shrink-0 px-3 py-2.5 text-right tabular-nums border-l border-slate-200 dark:border-slate-800 flex flex-col justify-center">
-                        <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">{empHours} год</div>
-                        {empOver > 0 && (
-                          <div className="text-[11px] text-amber-600 dark:text-amber-400">+{empOver} год</div>
-                        )}
                       </div>
                     </div>
                   );

@@ -4,7 +4,7 @@ import { SHEET_COLUMNS } from '../../core/schemas';
 export const shiftsManifest: ModuleManifest = {
   id: 'shifts',
   nameKey: 'navShifts',
-  defaultName: 'Графік і табель',
+  defaultName: 'Графік',
   icon: 'CalendarDays',
   route: 'shifts',
   sheetName: 'Shifts',

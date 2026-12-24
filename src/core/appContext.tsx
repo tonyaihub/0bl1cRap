@@ -323,7 +323,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const rolePerm = db.RolePermissions.find((rp) => rp.roleKey === roleKey);
     return {
       employeeId: emp?.id ?? 'emp-01',
-      email: cred?.email || ur?.email || emp?.email || 'user@staffsystem.local',
+      email: cred?.email || ur?.email || emp?.email || 'user@sy5.com',
       fullName: emp?.fullName ?? 'Користувач',
       roleKey,
       roleName: rolePerm?.roleName ?? roleKey,

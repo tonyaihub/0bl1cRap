@@ -264,30 +264,6 @@ export function LocationDrawer({
             </div>
           </div>
 
-          {/* Allowed Actions */}
-          <div>
-            <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-              Доступні дії ({allowedActions.length})
-            </h4>
-            <div className="mt-2.5 flex flex-wrap gap-2">
-              {allowedActions.length === 0 ? (
-                <span className="text-sm text-slate-500">Дії не прив'язані</span>
-              ) : (
-                allowedActions.map((act) => (
-                  <span
-                    key={act.id}
-                    className={cn(
-                      'inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium',
-                      ACTION_COLOR_STYLES[act.color] ?? ACTION_COLOR_STYLES.slate
-                    )}
-                  >
-                    {act.name}
-                  </span>
-                ))
-              )}
-            </div>
-          </div>
-
           {/* Inline assign form */}
           {assignOpen && (
             <form

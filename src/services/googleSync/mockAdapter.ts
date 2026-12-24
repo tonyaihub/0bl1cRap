@@ -59,7 +59,7 @@ export class MockSyncAdapter implements SyncAdapter {
       ...mutate(current),
       version: nextVersion,
       updatedAt: nowIso(),
-      updatedBy: 'remote.colleague@staffsystem.local',
+      updatedBy: 'remote.colleague@sy5.com',
     };
     this.writeRemote(db);
     return true;

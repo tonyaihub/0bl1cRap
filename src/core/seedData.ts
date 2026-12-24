@@ -34,7 +34,7 @@ const BASE_MODULES: ModuleKey[] = [
   'AdminPanel',
 ];
 
-function makeBase(updatedBy = 'admin@staffsystem.local', updatedAt?: string) {
+function makeBase(updatedBy = 'admin@sy5.com', updatedAt?: string) {
   return {
     version: 1,
     updatedAt: updatedAt ?? nowIso(),
@@ -191,30 +191,30 @@ export function createSeedDatabase(): DatabaseState {
   ];
 
   const employees: Employee[] = [
-    { id: 'emp-01', code: 'T-001', fullName: 'Соколов Олексій Петрович', email: 'admin@staffsystem.local', phone: '+380 (67) 401-22-10', departmentId: 'dep-ops', roleTitle: 'Операційний директор', managerId: '', status: 'active', hireDate: '2021-03-15', tags: 'Бригадир', notes: "Повний доступ до всіх об'єктів", allowedLocationIds: '*', pinCode: '1001', ...makeBase() },
-    { id: 'emp-02', code: 'T-002', fullName: 'Морозова Олена Сергіївна', email: 'e.morozova@staffsystem.local', phone: '+380 (67) 512-30-44', departmentId: 'dep-prod', roleTitle: 'Начальник цеху №1', managerId: 'emp-01', status: 'active', hireDate: '2021-06-01', tags: 'Бригадир, Електродопуск', notes: 'Відповідальна за головну складальну дільницю', allowedLocationIds: 'loc-1,loc-2,loc-5', pinCode: '1002', ...makeBase() },
-    { id: 'emp-03', code: 'T-003', fullName: 'Волков Дмитро Ігорович', email: 'd.volkov@staffsystem.local', phone: '+380 (63) 741-19-82', departmentId: 'dep-log', roleTitle: 'Керівник складу', managerId: 'emp-01', status: 'active', hireDate: '2022-01-12', tags: 'Водій навантажувача', notes: 'Курирує склад «Північ» та приймання', allowedLocationIds: 'loc-3,loc-6', pinCode: '1003', ...makeBase() },
-    { id: 'emp-04', code: 'T-004', fullName: 'Лебедєва Анна Вікторівна', email: 'a.lebedeva@staffsystem.local', phone: '+380 (95) 338-05-11', departmentId: 'dep-ops', roleTitle: 'HR-менеджер', managerId: 'emp-01', status: 'active', hireDate: '2022-04-04', tags: '', notes: 'Ведення допусків, медоглядів і графіків', allowedLocationIds: '*', pinCode: '1004', ...makeBase() },
-    { id: 'emp-05', code: 'T-005', fullName: 'Новіков Сергій Андрійович', email: 's.novikov@staffsystem.local', phone: '+380 (67) 602-88-91', departmentId: 'dep-prod', roleTitle: 'Старший складальник', managerId: 'emp-02', status: 'active', hireDate: '2022-05-19', tags: 'Бригадир, Електродопуск', notes: 'Основна лінія А', allowedLocationIds: 'loc-1,loc-2', pinCode: '2105', ...makeBase() },
-    { id: 'emp-06', code: 'T-006', fullName: 'Кузнецова Марія Олегівна', email: 'm.kuznetsova@staffsystem.local', phone: '+380 (67) 911-45-30', departmentId: 'dep-qa', roleTitle: 'Інженер ВТК', managerId: 'emp-02', status: 'active', hireDate: '2022-08-22', tags: '', notes: 'Контроль готових партій', allowedLocationIds: 'loc-1,loc-2,loc-3', pinCode: '2106', ...makeBase() },
-    { id: 'emp-07', code: 'T-007', fullName: 'Федоров Артем Миколайович', email: 'a.fedorov@staffsystem.local', phone: '+380 (50) 128-73-04', departmentId: 'dep-prod', roleTitle: 'Монтажник РЕА', managerId: 'emp-02', status: 'active', hireDate: '2023-02-01', tags: 'Електродопуск', notes: '', allowedLocationIds: 'loc-1,loc-2', pinCode: '2107', ...makeBase() },
-    { id: 'emp-08', code: 'T-008', fullName: 'Петров Ігор Володимирович', email: 'i.petrov@staffsystem.local', phone: '+380 (67) 440-17-62', departmentId: 'dep-log', roleTitle: 'Комірник', managerId: 'emp-03', status: 'active', hireDate: '2023-03-14', tags: 'Водій навантажувача', notes: 'Сектор В — приймання', allowedLocationIds: 'loc-3', pinCode: '2108', ...makeBase() },
-    { id: 'emp-09', code: 'T-009', fullName: 'Смирнова Ольга Дмитрівна', email: 'o.smirnova@staffsystem.local', phone: '+380 (93) 891-64-12', departmentId: 'dep-log', roleTitle: 'Комплектувальник', managerId: 'emp-03', status: 'active', hireDate: '2023-05-10', tags: '', notes: '', allowedLocationIds: 'loc-3,loc-6', pinCode: '2109', ...makeBase() },
-    { id: 'emp-10', code: 'T-010', fullName: 'Попов Максим Юрійович', email: 'm.popov@staffsystem.local', phone: '+380 (98) 209-34-55', departmentId: 'dep-serv', roleTitle: 'Сервісний інженер', managerId: 'emp-01', status: 'active', hireDate: '2023-06-19', tags: 'Висотні роботи, Електродопуск', notes: 'Виїзди по центральному регіону', allowedLocationIds: 'loc-4,loc-1', pinCode: '2110', ...makeBase() },
-    { id: 'emp-11', code: 'T-011', fullName: 'Васильєва Наталія Іванівна', email: 'n.vasilieva@staffsystem.local', phone: '+380 (67) 773-91-08', departmentId: 'dep-qa', roleTitle: 'Контролер якості', managerId: 'emp-06', status: 'active', hireDate: '2023-07-03', tags: '', notes: '', allowedLocationIds: 'loc-1,loc-3', pinCode: '2111', ...makeBase() },
-    { id: 'emp-12', code: 'T-012', fullName: 'Зайцев Роман Сергійович', email: 'r.zaytsev@staffsystem.local', phone: '+380 (95) 510-28-49', departmentId: 'dep-eng', roleTitle: 'Інженер-механік', managerId: 'emp-01', status: 'active', hireDate: '2023-09-11', tags: 'Висотні роботи', notes: 'Пусконалагодження дільниці «Схід»', allowedLocationIds: 'loc-2,loc-5,loc-1', pinCode: '2112', ...makeBase() },
-    { id: 'emp-13', code: 'T-013', fullName: 'Семенов Кирило Павлович', email: 'k.semenov@staffsystem.local', phone: '+380 (63) 611-40-77', departmentId: 'dep-prod', roleTitle: 'Складальник', managerId: 'emp-02', status: 'active', hireDate: '2024-01-15', tags: '', notes: '', allowedLocationIds: 'loc-1,loc-2', pinCode: '2113', ...makeBase() },
-    { id: 'emp-14', code: 'T-014', fullName: 'Голубєва Дарія Олексіївна', email: 'd.golubeva@staffsystem.local', phone: '+380 (67) 304-59-21', departmentId: 'dep-ops', roleTitle: 'Координатор проєктів', managerId: 'emp-01', status: 'active', hireDate: '2024-02-05', tags: '', notes: 'Дистанційне планування', allowedLocationIds: 'loc-5,loc-6', pinCode: '2114', ...makeBase() },
-    { id: 'emp-15', code: 'T-015', fullName: 'Виноградов Павло Денисович', email: 'p.vinogradov@staffsystem.local', phone: '+380 (67) 882-13-40', departmentId: 'dep-serv', roleTitle: 'Інженер ПНР', managerId: 'emp-10', status: 'active', hireDate: '2024-03-20', tags: 'Електродопуск, Висотні роботи', notes: '', allowedLocationIds: 'loc-4', pinCode: '2115', ...makeBase() },
-    { id: 'emp-16', code: 'T-016', fullName: 'Богданов Єгор Михайлович', email: 'e.bogdanov@staffsystem.local', phone: '+380 (93) 419-76-03', departmentId: 'dep-log', roleTitle: 'Оператор навантажувача', managerId: 'emp-03', status: 'active', hireDate: '2024-04-08', tags: 'Водій навантажувача', notes: '', allowedLocationIds: 'loc-3', pinCode: '2116', ...makeBase() },
-    { id: 'emp-17', code: 'T-017', fullName: 'Воробйова Вікторія Артурівна', email: 'v.vorobieva@staffsystem.local', phone: '+380 (67) 650-24-88', departmentId: 'dep-prod', roleTitle: 'Оператор лінії', managerId: 'emp-02', status: 'active', hireDate: '2024-05-12', tags: 'Стажер', notes: 'Проходить адаптацію на збиранні', allowedLocationIds: 'loc-1', pinCode: '2117', ...makeBase() },
-    { id: 'emp-18', code: 'T-018', fullName: 'Філіппов Андрій Вікторович', email: 'a.filippov@staffsystem.local', phone: '+380 (63) 995-11-36', departmentId: 'dep-eng', roleTitle: 'Електрик-наладчик', managerId: 'emp-12', status: 'active', hireDate: '2024-06-17', tags: 'Електродопуск', notes: 'Вільний для перерозподілу', allowedLocationIds: 'loc-1,loc-2,loc-5', pinCode: '2118', ...makeBase() },
-    { id: 'emp-19', code: 'T-019', fullName: 'Мартинова Катерина Сергіївна', email: 'e.martynova@staffsystem.local', phone: '+380 (95) 712-43-19', departmentId: 'dep-qa', roleTitle: 'Інженер із сертифікації', managerId: 'emp-06', status: 'vacation', hireDate: '2023-10-02', tags: '', notes: 'Щорічна оплачувана відпустка', allowedLocationIds: 'loc-5', pinCode: '2119', ...makeBase() },
-    { id: 'emp-20', code: 'T-020', fullName: 'Орлов Владислав Олегович', email: 'v.orlov@staffsystem.local', phone: '+380 (98) 443-87-20', departmentId: 'dep-prod', roleTitle: 'Слюсар-складальник', managerId: 'emp-02', status: 'sick', hireDate: '2024-07-01', tags: '', notes: 'Лікарняний лист відкрито', allowedLocationIds: 'loc-1,loc-2', pinCode: '2120', ...makeBase() },
-    { id: 'emp-21', code: 'T-021', fullName: 'Тарасова Світлана Геннадіївна', email: 's.tarasova@staffsystem.local', phone: '+380 (67) 288-56-90', departmentId: 'dep-log', roleTitle: 'Диспетчер логістики', managerId: 'emp-03', status: 'active', hireDate: '2024-08-19', tags: '', notes: 'Резерв зміни на склад', allowedLocationIds: 'loc-3,loc-5', pinCode: '2121', ...makeBase() },
-    { id: 'emp-22', code: 'T-022', fullName: 'Мельников Денис Романович', email: 'd.melnikov@staffsystem.local', phone: '+380 (93) 301-74-65', departmentId: 'dep-serv', roleTitle: 'Технік виїзної групи', managerId: 'emp-10', status: 'business_trip', hireDate: '2024-09-02', tags: 'Висотні роботи', notes: 'Відрядження до Львова', allowedLocationIds: 'loc-4', pinCode: '2122', ...makeBase() },
-    { id: 'emp-23', code: 'T-023', fullName: 'Ковальов Ілля Костянтинович', email: 'i.kovalev@staffsystem.local', phone: '+380 (50) 557-90-14', departmentId: 'dep-prod', roleTitle: 'Монтажник', managerId: 'emp-02', status: 'active', hireDate: '2024-10-10', tags: 'Стажер', notes: 'Очікує призначення на зміну', allowedLocationIds: 'loc-1,loc-2', pinCode: '2123', ...makeBase() },
-    { id: 'emp-24', code: 'T-024', fullName: 'Нікітіна Поліна Дмитрівна', email: 'p.nikitina@staffsystem.local', phone: '+380 (67) 802-61-33', departmentId: 'dep-ops', roleTitle: 'Аудитор процесів', managerId: 'emp-01', status: 'active', hireDate: '2024-11-01', tags: '', notes: 'Внутрішній аудит і звітність', allowedLocationIds: '*', pinCode: '2124', ...makeBase() },
+    { id: 'emp-01', code: 'T-001', fullName: 'Соколов Олексій Петрович', email: 'admin@sy5.com', phone: '+380 (67) 401-22-10', departmentId: 'dep-ops', roleTitle: 'Операційний директор', managerId: '', status: 'active', hireDate: '2021-03-15', tags: 'Бригадир', notes: "Повний доступ до всіх об'єктів", allowedLocationIds: '*', pinCode: '1001', ...makeBase() },
+    { id: 'emp-02', code: 'T-002', fullName: 'Морозова Олена Сергіївна', email: 'e.morozova@sy5.com', phone: '+380 (67) 512-30-44', departmentId: 'dep-prod', roleTitle: 'Начальник цеху №1', managerId: 'emp-01', status: 'active', hireDate: '2021-06-01', tags: 'Бригадир, Електродопуск', notes: 'Відповідальна за головну складальну дільницю', allowedLocationIds: 'loc-1,loc-2,loc-5', pinCode: '1002', ...makeBase() },
+    { id: 'emp-03', code: 'T-003', fullName: 'Волков Дмитро Ігорович', email: 'd.volkov@sy5.com', phone: '+380 (63) 741-19-82', departmentId: 'dep-log', roleTitle: 'Керівник складу', managerId: 'emp-01', status: 'active', hireDate: '2022-01-12', tags: 'Водій навантажувача', notes: 'Курирує склад «Північ» та приймання', allowedLocationIds: 'loc-3,loc-6', pinCode: '1003', ...makeBase() },
+    { id: 'emp-04', code: 'T-004', fullName: 'Лебедєва Анна Вікторівна', email: 'a.lebedeva@sy5.com', phone: '+380 (95) 338-05-11', departmentId: 'dep-ops', roleTitle: 'HR-менеджер', managerId: 'emp-01', status: 'active', hireDate: '2022-04-04', tags: '', notes: 'Ведення допусків, медоглядів і графіків', allowedLocationIds: '*', pinCode: '1004', ...makeBase() },
+    { id: 'emp-05', code: 'T-005', fullName: 'Новіков Сергій Андрійович', email: 's.novikov@sy5.com', phone: '+380 (67) 602-88-91', departmentId: 'dep-prod', roleTitle: 'Старший складальник', managerId: 'emp-02', status: 'active', hireDate: '2022-05-19', tags: 'Бригадир, Електродопуск', notes: 'Основна лінія А', allowedLocationIds: 'loc-1,loc-2', pinCode: '2105', ...makeBase() },
+    { id: 'emp-06', code: 'T-006', fullName: 'Кузнецова Марія Олегівна', email: 'm.kuznetsova@sy5.com', phone: '+380 (67) 911-45-30', departmentId: 'dep-qa', roleTitle: 'Інженер ВТК', managerId: 'emp-02', status: 'active', hireDate: '2022-08-22', tags: '', notes: 'Контроль готових партій', allowedLocationIds: 'loc-1,loc-2,loc-3', pinCode: '2106', ...makeBase() },
+    { id: 'emp-07', code: 'T-007', fullName: 'Федоров Артем Миколайович', email: 'a.fedorov@sy5.com', phone: '+380 (50) 128-73-04', departmentId: 'dep-prod', roleTitle: 'Монтажник РЕА', managerId: 'emp-02', status: 'active', hireDate: '2023-02-01', tags: 'Електродопуск', notes: '', allowedLocationIds: 'loc-1,loc-2', pinCode: '2107', ...makeBase() },
+    { id: 'emp-08', code: 'T-008', fullName: 'Петров Ігор Володимирович', email: 'i.petrov@sy5.com', phone: '+380 (67) 440-17-62', departmentId: 'dep-log', roleTitle: 'Комірник', managerId: 'emp-03', status: 'active', hireDate: '2023-03-14', tags: 'Водій навантажувача', notes: 'Сектор В — приймання', allowedLocationIds: 'loc-3', pinCode: '2108', ...makeBase() },
+    { id: 'emp-09', code: 'T-009', fullName: 'Смирнова Ольга Дмитрівна', email: 'o.smirnova@sy5.com', phone: '+380 (93) 891-64-12', departmentId: 'dep-log', roleTitle: 'Комплектувальник', managerId: 'emp-03', status: 'active', hireDate: '2023-05-10', tags: '', notes: '', allowedLocationIds: 'loc-3,loc-6', pinCode: '2109', ...makeBase() },
+    { id: 'emp-10', code: 'T-010', fullName: 'Попов Максим Юрійович', email: 'm.popov@sy5.com', phone: '+380 (98) 209-34-55', departmentId: 'dep-serv', roleTitle: 'Сервісний інженер', managerId: 'emp-01', status: 'active', hireDate: '2023-06-19', tags: 'Висотні роботи, Електродопуск', notes: 'Виїзди по центральному регіону', allowedLocationIds: 'loc-4,loc-1', pinCode: '2110', ...makeBase() },
+    { id: 'emp-11', code: 'T-011', fullName: 'Васильєва Наталія Іванівна', email: 'n.vasilieva@sy5.com', phone: '+380 (67) 773-91-08', departmentId: 'dep-qa', roleTitle: 'Контролер якості', managerId: 'emp-06', status: 'active', hireDate: '2023-07-03', tags: '', notes: '', allowedLocationIds: 'loc-1,loc-3', pinCode: '2111', ...makeBase() },
+    { id: 'emp-12', code: 'T-012', fullName: 'Зайцев Роман Сергійович', email: 'r.zaytsev@sy5.com', phone: '+380 (95) 510-28-49', departmentId: 'dep-eng', roleTitle: 'Інженер-механік', managerId: 'emp-01', status: 'active', hireDate: '2023-09-11', tags: 'Висотні роботи', notes: 'Пусконалагодження дільниці «Схід»', allowedLocationIds: 'loc-2,loc-5,loc-1', pinCode: '2112', ...makeBase() },
+    { id: 'emp-13', code: 'T-013', fullName: 'Семенов Кирило Павлович', email: 'k.semenov@sy5.com', phone: '+380 (63) 611-40-77', departmentId: 'dep-prod', roleTitle: 'Складальник', managerId: 'emp-02', status: 'active', hireDate: '2024-01-15', tags: '', notes: '', allowedLocationIds: 'loc-1,loc-2', pinCode: '2113', ...makeBase() },
+    { id: 'emp-14', code: 'T-014', fullName: 'Голубєва Дарія Олексіївна', email: 'd.golubeva@sy5.com', phone: '+380 (67) 304-59-21', departmentId: 'dep-ops', roleTitle: 'Координатор проєктів', managerId: 'emp-01', status: 'active', hireDate: '2024-02-05', tags: '', notes: 'Дистанційне планування', allowedLocationIds: 'loc-5,loc-6', pinCode: '2114', ...makeBase() },
+    { id: 'emp-15', code: 'T-015', fullName: 'Виноградов Павло Денисович', email: 'p.vinogradov@sy5.com', phone: '+380 (67) 882-13-40', departmentId: 'dep-serv', roleTitle: 'Інженер ПНР', managerId: 'emp-10', status: 'active', hireDate: '2024-03-20', tags: 'Електродопуск, Висотні роботи', notes: '', allowedLocationIds: 'loc-4', pinCode: '2115', ...makeBase() },
+    { id: 'emp-16', code: 'T-016', fullName: 'Богданов Єгор Михайлович', email: 'e.bogdanov@sy5.com', phone: '+380 (93) 419-76-03', departmentId: 'dep-log', roleTitle: 'Оператор навантажувача', managerId: 'emp-03', status: 'active', hireDate: '2024-04-08', tags: 'Водій навантажувача', notes: '', allowedLocationIds: 'loc-3', pinCode: '2116', ...makeBase() },
+    { id: 'emp-17', code: 'T-017', fullName: 'Воробйова Вікторія Артурівна', email: 'v.vorobieva@sy5.com', phone: '+380 (67) 650-24-88', departmentId: 'dep-prod', roleTitle: 'Оператор лінії', managerId: 'emp-02', status: 'active', hireDate: '2024-05-12', tags: 'Стажер', notes: 'Проходить адаптацію на збиранні', allowedLocationIds: 'loc-1', pinCode: '2117', ...makeBase() },
+    { id: 'emp-18', code: 'T-018', fullName: 'Філіппов Андрій Вікторович', email: 'a.filippov@sy5.com', phone: '+380 (63) 995-11-36', departmentId: 'dep-eng', roleTitle: 'Електрик-наладчик', managerId: 'emp-12', status: 'active', hireDate: '2024-06-17', tags: 'Електродопуск', notes: 'Вільний для перерозподілу', allowedLocationIds: 'loc-1,loc-2,loc-5', pinCode: '2118', ...makeBase() },
+    { id: 'emp-19', code: 'T-019', fullName: 'Мартинова Катерина Сергіївна', email: 'e.martynova@sy5.com', phone: '+380 (95) 712-43-19', departmentId: 'dep-qa', roleTitle: 'Інженер із сертифікації', managerId: 'emp-06', status: 'vacation', hireDate: '2023-10-02', tags: '', notes: 'Щорічна оплачувана відпустка', allowedLocationIds: 'loc-5', pinCode: '2119', ...makeBase() },
+    { id: 'emp-20', code: 'T-020', fullName: 'Орлов Владислав Олегович', email: 'v.orlov@sy5.com', phone: '+380 (98) 443-87-20', departmentId: 'dep-prod', roleTitle: 'Слюсар-складальник', managerId: 'emp-02', status: 'sick', hireDate: '2024-07-01', tags: '', notes: 'Лікарняний лист відкрито', allowedLocationIds: 'loc-1,loc-2', pinCode: '2120', ...makeBase() },
+    { id: 'emp-21', code: 'T-021', fullName: 'Тарасова Світлана Геннадіївна', email: 's.tarasova@sy5.com', phone: '+380 (67) 288-56-90', departmentId: 'dep-log', roleTitle: 'Диспетчер логістики', managerId: 'emp-03', status: 'active', hireDate: '2024-08-19', tags: '', notes: 'Резерв зміни на склад', allowedLocationIds: 'loc-3,loc-5', pinCode: '2121', ...makeBase() },
+    { id: 'emp-22', code: 'T-022', fullName: 'Мельников Денис Романович', email: 'd.melnikov@sy5.com', phone: '+380 (93) 301-74-65', departmentId: 'dep-serv', roleTitle: 'Технік виїзної групи', managerId: 'emp-10', status: 'business_trip', hireDate: '2024-09-02', tags: 'Висотні роботи', notes: 'Відрядження до Львова', allowedLocationIds: 'loc-4', pinCode: '2122', ...makeBase() },
+    { id: 'emp-23', code: 'T-023', fullName: 'Ковальов Ілля Костянтинович', email: 'i.kovalev@sy5.com', phone: '+380 (50) 557-90-14', departmentId: 'dep-prod', roleTitle: 'Монтажник', managerId: 'emp-02', status: 'active', hireDate: '2024-10-10', tags: 'Стажер', notes: 'Очікує призначення на зміну', allowedLocationIds: 'loc-1,loc-2', pinCode: '2123', ...makeBase() },
+    { id: 'emp-24', code: 'T-024', fullName: 'Нікітіна Поліна Дмитрівна', email: 'p.nikitina@sy5.com', phone: '+380 (67) 802-61-33', departmentId: 'dep-ops', roleTitle: 'Аудитор процесів', managerId: 'emp-01', status: 'active', hireDate: '2024-11-01', tags: '', notes: 'Внутрішній аудит і звітність', allowedLocationIds: '*', pinCode: '2124', ...makeBase() },
   ];
 
   const locations: LocationItem[] = [
@@ -417,19 +417,19 @@ export function createSeedDatabase(): DatabaseState {
   ];
 
   const usersRoles: UserRole[] = [
-    { id: 'ur-1', employeeId: 'emp-01', email: 'admin@staffsystem.local', systemRole: 'admin', allowedModules: '*', allowedLocationIds: '*', isActive: true, ...makeBase() },
-    { id: 'ur-2', employeeId: 'emp-02', email: 'e.morozova@staffsystem.local', systemRole: 'manager', allowedModules: '*', allowedLocationIds: 'loc-1,loc-2,loc-5', isActive: true, ...makeBase() },
-    { id: 'ur-3', employeeId: 'emp-03', email: 'd.volkov@staffsystem.local', systemRole: 'manager', allowedModules: '*', allowedLocationIds: 'loc-3,loc-6', isActive: true, ...makeBase() },
-    { id: 'ur-4', employeeId: 'emp-04', email: 'a.lebedeva@staffsystem.local', systemRole: 'hr', allowedModules: '*', allowedLocationIds: '*', isActive: true, ...makeBase() },
-    { id: 'ur-5', employeeId: 'emp-05', email: 's.novikov@staffsystem.local', systemRole: 'employee', allowedModules: 'Dashboard,DailyLogs,Shifts,Assets,Vacations', allowedLocationIds: 'loc-1,loc-2', isActive: true, ...makeBase() },
-    { id: 'ur-6', employeeId: 'emp-24', email: 'p.nikitina@staffsystem.local', systemRole: 'viewer', allowedModules: '*', allowedLocationIds: '*', isActive: true, ...makeBase() },
+    { id: 'ur-1', employeeId: 'emp-01', email: 'admin@sy5.com', systemRole: 'admin', allowedModules: '*', allowedLocationIds: '*', isActive: true, ...makeBase() },
+    { id: 'ur-2', employeeId: 'emp-02', email: 'e.morozova@sy5.com', systemRole: 'manager', allowedModules: '*', allowedLocationIds: 'loc-1,loc-2,loc-5', isActive: true, ...makeBase() },
+    { id: 'ur-3', employeeId: 'emp-03', email: 'd.volkov@sy5.com', systemRole: 'manager', allowedModules: '*', allowedLocationIds: 'loc-3,loc-6', isActive: true, ...makeBase() },
+    { id: 'ur-4', employeeId: 'emp-04', email: 'a.lebedeva@sy5.com', systemRole: 'hr', allowedModules: '*', allowedLocationIds: '*', isActive: true, ...makeBase() },
+    { id: 'ur-5', employeeId: 'emp-05', email: 's.novikov@sy5.com', systemRole: 'employee', allowedModules: 'Dashboard,DailyLogs,Shifts,Assets,Vacations', allowedLocationIds: 'loc-1,loc-2', isActive: true, ...makeBase() },
+    { id: 'ur-6', employeeId: 'emp-24', email: 'p.nikitina@sy5.com', systemRole: 'viewer', allowedModules: '*', allowedLocationIds: '*', isActive: true, ...makeBase() },
   ];
 
   const auditLog: AuditLogEntry[] = [
     {
       id: 'aud-seed-1',
       timestamp: nowIso(),
-      actorEmail: 'admin@staffsystem.local',
+      actorEmail: 'admin@sy5.com',
       entityType: 'Locations',
       entityId: 'loc-2',
       action: 'update',
@@ -439,7 +439,7 @@ export function createSeedDatabase(): DatabaseState {
     {
       id: 'aud-seed-2',
       timestamp: nowIso(),
-      actorEmail: 'e.morozova@staffsystem.local',
+      actorEmail: 'e.morozova@sy5.com',
       entityType: 'DailyLogs',
       entityId: 'dl-1',
       action: 'create',
@@ -449,7 +449,7 @@ export function createSeedDatabase(): DatabaseState {
     {
       id: 'aud-seed-3',
       timestamp: nowIso(),
-      actorEmail: 'a.lebedeva@staffsystem.local',
+      actorEmail: 'a.lebedeva@sy5.com',
       entityType: 'Vacations',
       entityId: 'vac-4',
       action: 'update',

@@ -116,9 +116,9 @@ export function AssetsView() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Майно та доступи</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Майно</h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Облік виданої техніки, інструменту, ЗІЗ та перепусток ({filtered.length})
+            Облік техніки, інструменту, палива etc.
           </p>
         </div>
         <div className="flex items-center gap-2">

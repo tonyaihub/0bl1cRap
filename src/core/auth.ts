@@ -82,7 +82,22 @@ export function loadCredentials(): StoredCredential[] {
     const raw = localStorage.getItem(AUTH_STORE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as StoredCredential[]) : [];
+    if (!Array.isArray(parsed)) return [];
+    let changed = false;
+    const creds = (parsed as StoredCredential[]).map((c) => {
+      const nextEmail = typeof c.email === 'string'
+        ? c.email.replace(/@(staffsystem|company)\.local\b/gi, '@sy5.com')
+        : c.email;
+      if (nextEmail !== c.email) {
+        changed = true;
+        return { ...c, email: nextEmail };
+      }
+      return c;
+    });
+    if (changed) {
+      saveCredentials(creds);
+    }
+    return creds;
   } catch {
     return [];
   }

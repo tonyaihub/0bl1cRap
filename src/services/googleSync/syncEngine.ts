@@ -555,7 +555,7 @@ export class SyncEngine {
           ...target,
           notes: `${target.notes} [Локальна правка]`.trim(),
         },
-        'admin@staffsystem.local'
+        'admin@sy5.com'
       );
       eventBus.emit('toast:push', {
         id: uid('toast'),
@@ -572,7 +572,7 @@ export class SyncEngine {
       this.upsert(
         'Employees',
         { ...target, updatedAt: nowIso() },
-        'admin@staffsystem.local'
+        'admin@sy5.com'
       );
     }
   }
