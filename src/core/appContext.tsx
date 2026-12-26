@@ -715,6 +715,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     },
     [db.Employees]
   );
+  const getEmployeeFullName = useCallback(
+    (id: string) => db.Employees.find((e) => e.id === id)?.fullName ?? '—',
+    [db.Employees]
+  );
+  const getLocationName = useCallback(
+    (id: string) => db.Locations.find((l) => l.id === id)?.name ?? '—',
+    [db.Locations]
+  );
+  const getActionName = useCallback(
+    (id: string) => db.Actions.find((a) => a.id === id)?.name ?? '—',
+    [db.Actions]
+  );
   const getDepartmentLabel = useCallback(
     (id: string) => db.Dictionaries.find((d) => d.id === id)?.label ?? '—',
     [db.Dictionaries]
