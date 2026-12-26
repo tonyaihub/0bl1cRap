@@ -42,6 +42,12 @@ import {
   upsertFirestoreDoc,
   writeFullDatabaseToFirestore,
 } from '../services/firebase/firestoreService';
+import {
+  removeRecordFromDrive,
+  removeRecordsFromDrive,
+  syncRecordToDrive,
+  syncRecordsToDrive,
+} from '../services/googleDrive/driveSync';
 
 export type FirestoreStatus = 'connected' | 'loading' | 'saving' | 'error';
 
@@ -421,6 +427,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setFirestoreStatus('saving');
       void upsertFirestoreDoc(sheet, nextRecord as unknown as Record<string, unknown>, session.email)
         .then(() => {
+          void syncRecordToDrive(settings, sheet, nextRecord as unknown as Record<string, unknown>);
           setFirestoreStatus('connected');
           setLastLoadedAt(nowIso());
           if (sheet !== 'AuditLog') {
@@ -446,7 +453,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       return { ok: true, record: nextRecord };
     },
-    [session.email, pushToast, appendAudit]
+    [session.email, pushToast, appendAudit, settings]
   );
 
   const batchUpsertRecords = useCallback(
@@ -492,6 +499,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         session.email
       )
         .then(() => {
+          void syncRecordsToDrive(settings, sheet, stamped as unknown as Array<Record<string, unknown>>);
           setFirestoreStatus('connected');
           setLastLoadedAt(nowIso());
           if (sheet !== 'AuditLog') {
@@ -511,7 +519,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       return { ok: true, count: stamped.length };
     },
-    [session.email, pushToast, appendAudit]
+    [session.email, pushToast, appendAudit, settings]
   );
 
   const deleteRecord = useCallback(
@@ -527,6 +535,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setFirestoreStatus('saving');
       void deleteFirestoreDoc(sheet, id)
         .then(() => {
+          void removeRecordFromDrive(settings, sheet, id);
           setFirestoreStatus('connected');
           setLastLoadedAt(nowIso());
           if (sheet !== 'AuditLog') {
@@ -546,7 +555,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       return { ok: true };
     },
-    [pushToast, appendAudit]
+    [pushToast, appendAudit, settings]
   );
 
   const batchDeleteRecords = useCallback(
@@ -564,6 +573,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setFirestoreStatus('saving');
       void batchDeleteFirestoreDocs(sheet, ids)
         .then(() => {
+          void removeRecordsFromDrive(settings, sheet, ids);
           setFirestoreStatus('connected');
           setLastLoadedAt(nowIso());
           if (sheet !== 'AuditLog') {
@@ -583,7 +593,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       return { ok: true, count: ids.length };
     },
-    [pushToast, appendAudit]
+    [pushToast, appendAudit, settings]
   );
 
   const loginWithGoogle = useCallback(async () => {
