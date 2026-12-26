@@ -1,12 +1,58 @@
-import React from 'react';
-import { Moon, Sun } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { CheckCircle2, Link2, Loader2, Moon, Sun, XCircle } from 'lucide-react';
 import { Locale } from '../../core/types';
 import { useApp } from '../../core/appContext';
 import { MODULE_REGISTRY, isModuleEnabled } from '../../core/moduleRegistry';
-import { Button, Card, Select } from '../../core/ui';
+import { Button, Card, Input, Select } from '../../core/ui';
+import {
+  APPS_SCRIPT_TABLES,
+  AppsScriptConnectionResult,
+  checkAppsScriptConnection,
+  isAppsScriptUrl,
+  normalizeAppsScriptUrl,
+} from '../../services/googleDrive/appsScriptClient';
 
 export function SettingsView() {
   const { settings, updateSettings, toggleModule, toggleTheme, pushToast } = useApp();
+  const [appsScriptUrl, setAppsScriptUrl] = useState(settings.appsScriptUrl || '');
+  const [checking, setChecking] = useState(false);
+  const [connection, setConnection] = useState<AppsScriptConnectionResult | null>(null);
+
+  useEffect(() => {
+    setAppsScriptUrl(settings.appsScriptUrl || '');
+  }, [settings.appsScriptUrl]);
+
+  const handleCheckConnection = async () => {
+    const normalized = normalizeAppsScriptUrl(appsScriptUrl);
+    updateSettings({ appsScriptUrl: normalized });
+    if (!normalized) {
+      const result: AppsScriptConnectionResult = {
+        ok: false,
+        message: 'Вкажіть посилання на розгорнутий Apps Script Web App',
+      };
+      setConnection(result);
+      pushToast('warning', result.message);
+      return;
+    }
+    if (!isAppsScriptUrl(normalized)) {
+      const result: AppsScriptConnectionResult = {
+        ok: false,
+        message: 'Посилання має бути https://script.google.com/macros/s/…/exec',
+      };
+      setConnection(result);
+      pushToast('error', result.message);
+      return;
+    }
+    setChecking(true);
+    setConnection(null);
+    try {
+      const result = await checkAppsScriptConnection(normalized);
+      setConnection(result);
+      pushToast(result.ok ? 'success' : 'error', result.message);
+    } finally {
+      setChecking(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -64,6 +110,98 @@ export function SettingsView() {
           </Select>
         </Card>
       </div>
+
+      {/* Google Drive via Apps Script */}
+      <Card className="p-5 space-y-4">
+        <div className="flex items-start gap-3">
+          <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-500">
+            <Link2 className="h-5 w-5" />
+          </span>
+          <div>
+            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+              Google Диск (Apps Script)
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Вставте посилання на розгорнутий Web App. Скрипт створює папку на Google Диску та таблицю з
+              п'ятьма аркушами.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-2">
+          <Input
+            type="url"
+            value={appsScriptUrl}
+            onChange={(e) => setAppsScriptUrl(e.target.value)}
+            placeholder="https://script.google.com/macros/s/…/exec"
+            aria-label="Посилання Apps Script Web App"
+            className="flex-1 font-mono text-xs"
+          />
+          <Button variant="primary" onClick={handleCheckConnection} disabled={checking}>
+            {checking ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Перевірка…
+              </>
+            ) : (
+              <>
+                <Link2 className="h-4 w-4" />
+                Перевірити зв'язок
+              </>
+            )}
+          </Button>
+        </div>
+
+        {connection && (
+          <div
+            className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-xs ${
+              connection.ok
+                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                : 'border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400'
+            }`}
+          >
+            {connection.ok ? (
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+            ) : (
+              <XCircle className="h-4 w-4 shrink-0" />
+            )}
+            <div className="min-w-0">
+              <div>{connection.message}</div>
+              {connection.ok && connection.data?.spreadsheetUrl && (
+                <a
+                  href={connection.data.spreadsheetUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-1 inline-block underline break-all"
+                >
+                  Відкрити таблицю на Google Диску
+                </a>
+              )}
+            </div>
+          </div>
+        )}
+
+        <div>
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+            Таблиці (5)
+          </h3>
+          <ul className="mt-2 divide-y divide-slate-200 dark:divide-slate-800 rounded-lg border border-slate-200 dark:border-slate-800">
+            {APPS_SCRIPT_TABLES.map((table) => (
+              <li key={table.key} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    {table.title}
+                  </div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">{table.description}</div>
+                </div>
+                <code className="shrink-0 rounded bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-mono text-slate-600 dark:text-slate-300">
+                  {table.sheetTitle}
+                </code>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </Card>
 
       {/* Module Manager */}
       <Card className="p-5 space-y-4">
