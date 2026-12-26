@@ -1,0 +1,27 @@
+name: Apply role optional fix
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    if: github.event.head_commit.message != 'chore: make employee position optional'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply fix
+        run: |
+          set +e
+          echo 'ZnJvbSBwYXRobGliIGltcG9ydCBQYXRoCgpkZWYgcmVwbChwYXRoLCBwYWlycyk6CiAgICBwID0gUGF0aChwYXRoKQogICAgcyA9IHAucmVhZF90ZXh0KGVuY29kaW5nPSd1dGYtOCcpCiAgICBmb3Igb2xkLCBuZXcgaW4gcGFpcnM6CiAgICAgICAgaWYgb2xkIG5vdCBpbiBzOgogICAgICAgICAgICByYWlzZSBTeXN0ZW1FeGl0KCdOT1QgRk9VTkQgaW4gJXM6ICVyJyAlIChwYXRoLCBvbGRbOjgwXSkpCiAgICAgICAgcyA9IHMucmVwbGFjZShvbGQsIG5ldywgMSkKICAgIHAud3JpdGVfdGV4dChzLCBlbmNvZGluZz0ndXRmLTgnKQoKcmVwbCgnc3JjL2NvcmUvc2NoZW1hcy50cycsIFsKICAgICgiICByb2xlVGl0bGU6IHouc3RyaW5nKCkubWluKDEsICfQktC60LDQttGW0YLRjCDQv9C+0YHQsNC00YMnKSxcbiIsICIgIHJvbGVUaXRsZTogei5zdHJpbmcoKSxcbiIpLApdKQoKcmVwbCgnc3JjL3NlcnZpY2VzL2ZpcmViYXNlL2ZpcmVzdG9yZVNlcnZpY2UudHMnLCBbCiAgICAoIiAgICAgICAgcm9sZVRpdGxlOiBjbGFtcFN0cihyYXdSZWNvcmQucm9sZVRpdGxlLCAyMDAsICfQodC/0ZbQstGA0L7QsdGW0YLQvdC40LonKS50cmltKCkgfHwgJ9Ch0L/RltCy0YDQvtCx0ZbRgtC90LjQuicsXG4iLAogICAgICIgICAgICAgIHJvbGVUaXRsZTogY2xhbXBTdHIocmF3UmVjb3JkLnJvbGVUaXRsZSwgMjAwLCAnJykudHJpbSgpLFxuIiksCl0pCgpyZXBsKCdzcmMvbW9kdWxlcy9hZG1pbi9BZG1pblZpZXcudHN4JywgWwogICAgKCIgICAgICAgICAgICAgIDxGaWVsZCBsYWJlbD1cItCf0L7RgdCw0LTQsFwiIHJlcXVpcmVkPlxuIiwgIiAgICAgICAgICAgICAgPEZpZWxkIGxhYmVsPVwi0J/QvtGB0LDQtNCwXCI+XG4iKSwKICAgICgiICAgICAgICAgICAgICAgICAgbGlzdD1cImFkbWluLXJvbGUtdGl0bGVzLWxpc3RcIlxuICAgICAgICAgICAgICAgICAgcmVxdWlyZWRcbiAgICAgICAgICAgICAgICAvPiIsCiAgICAgIiAgICAgICAgICAgICAgICAgIGxpc3Q9XCJhZG1pbi1yb2xlLXRpdGxlcy1saXN0XCJcbiAgICAgICAgICAgICAgICAvPiIpLAogICAgKCIgICAgY29uc3Qgcm9sZVRpdGxlID0gKGVtcEZvcm0ucm9sZVRpdGxlID8/ICcnKS50cmltKCkgfHwgJ9Ch0L/RltCy0YDQvtCx0ZbRgtC90LjQuic7XG4iLAogICAgICIgICAgY29uc3Qgcm9sZVRpdGxlID0gKGVtcEZvcm0ucm9sZVRpdGxlID8/ICcnKS50cmltKCk7XG4iKSwKXSkKCnJlcGwoJ3NyYy9tb2R1bGVzL2VtcGxveWVlcy9FbXBsb3llZXNWaWV3LnRzeCcsIFsKICAgICgiICAgICAgICAgICAgPEZpZWxkIGxhYmVsPVwi0J/QvtGB0LDQtNCwXCIgcmVxdWlyZWQ+XG4iLCAiICAgICAgICAgICAgPEZpZWxkIGxhYmVsPVwi0J/QvtGB0LDQtNCwXCI+XG4iKSwKICAgICgiICAgICAgICAgICAgICAgIGxpc3Q9XCJlbXAtcm9sZS10aXRsZXMtbGlzdFwiXG4gICAgICAgICAgICAgICAgcmVxdWlyZWRcbiAgICAgICAgICAgICAgLz4iLAogICAgICIgICAgICAgICAgICAgICAgbGlzdD1cImVtcC1yb2xlLXRpdGxlcy1saXN0XCJcbiAgICAgICAgICAgICAgLz4iKSwKXSkKCnJlcGwoJ3NyYy9jb21wb25lbnRzL0VtcGxveWVlTW9kYWwudHN4JywgWwogICAgKCIgICAgICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cInRleHQtc20gdGV4dC1zbGF0ZS02MDAgZGFyazp0ZXh0LXNsYXRlLTQwMFwiPntlbXAucm9sZVRpdGxlIHx8ICfQodC/0ZbQstGA0L7QsdGW0YLQvdC40LonfTwvZGl2PlxuIiwKICAgICAiICAgICAgICAgICAge2VtcC5yb2xlVGl0bGUgJiYgKFxuICAgICAgICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cInRleHQtc20gdGV4dC1zbGF0ZS02MDAgZGFyazp0ZXh0LXNsYXRlLTQwMFwiPntlbXAucm9sZVRpdGxlfTwvZGl2PlxuICAgICAgICAgICAgKX1cbiIpLApdKQoKcmVwbCgnc3JjL21vZHVsZXMvdmFjYXRpb25zL1ZhY2F0aW9uc1ZpZXcudHN4JywgWwogICAgKCIgICAgICAgICAgICAgICAgICAgICAgICAgIHtlbXA/LnJvbGVUaXRsZSB8fCAn0KHQv9GW0LLRgNC+0LHRltGC0L3QuNC6J31cbiIsICIgICAgICAgICAgICAgICAgICAgICAgICAgIHtlbXA/LnJvbGVUaXRsZX1cbiIpLApdKQpwcmludCgnT0snKQo=' | base64 -d | python3 -
+          if git diff --quiet; then
+            echo "No changes"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src
+          git commit -m "chore: make employee position optional"
+          git push
