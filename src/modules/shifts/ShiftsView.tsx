@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Download, MapPin, Plus, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, MapPin, Plus, Trash2 } from 'lucide-react';
 import { Shift } from '../../core/types';
 import { useApp } from '../../core/appContext';
 import { canAccessEmployeeByScope } from '../../core/permissions';
-import { exportToCsv } from '../../core/csv';
 import { getShiftDefinitions } from '../../core/shiftTypes';
+import { getLatestDailyLogsByEmpDate, mergeShiftsWithDailyLogs, ScheduleShift } from '../../core/shiftSync';
 import { Avatar, Button, Card, ConfirmDialog, Field, Input, Modal, Select, Textarea } from '../../core/ui';
 import { ACTION_COLOR_STYLES, addDaysIso, cn, formatDateRu, formatShortName, nowIso, todayIso, uid } from '../../core/utils';
 
@@ -79,7 +79,20 @@ function shiftAnchor(anchorIso: string, scale: TimelineScale, dir: -1 | 1): stri
 }
 
 export function ShiftsView() {
-  const { db, session, can, upsertRecord, batchUpsertRecords, deleteRecord, pushToast, getEmployeeName, getLocationName, openEmployeeModal } = useApp();
+  const {
+    db,
+    session,
+    can,
+    upsertRecord,
+    batchUpsertRecords,
+    deleteRecord,
+    pushToast,
+    getEmployeeName,
+    getLocationName,
+    openEmployeeModal,
+    focusedShiftEmployeeId,
+    clearFocusedShiftEmployee,
+  } = useApp();
   const perm = can('Shifts');
   const today = todayIso();
   const allLocIds = useMemo(() => db.Locations.map((l) => l.id), [db.Locations]);
@@ -87,9 +100,9 @@ export function ShiftsView() {
   const [scale, setScale] = useState<TimelineScale>('month');
   const [anchorDate, setAnchorDate] = useState<string>(today);
   const [modalOpen, setModalOpen] = useState(false);
-  const [editing, setEditing] = useState<Partial<Shift> | null>(null);
+  const [editing, setEditing] = useState<Partial<ScheduleShift> | null>(null);
   const [endDate, setEndDate] = useState<string>('');
-  const [deleteTarget, setDeleteTarget] = useState<Shift | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ScheduleShift | null>(null);
   const [scrollToTodayNonce, setScrollToTodayNonce] = useState(0);
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -212,6 +225,7 @@ export function ShiftsView() {
       (e) =>
         !e.isArchived &&
         e.status !== 'dismissed' &&
+        (!focusedShiftEmployeeId || e.id === focusedShiftEmployeeId) &&
         canAccessEmployeeByScope(session, perm.scope, e.id, e.allowedLocationIds, allLocIds)
     );
     list.sort((a, b) => {
@@ -219,23 +233,29 @@ export function ShiftsView() {
       if (b.id === session.employeeId && a.id !== session.employeeId) return 1;
       return 0;
     });
-    return list.slice(0, 20);
-  }, [db.Employees, session, perm.scope, allLocIds]);
+    return list;
+  }, [db.Employees, session, perm.scope, allLocIds, focusedShiftEmployeeId]);
+
+  const mergedShifts = useMemo(
+    () => mergeShiftsWithDailyLogs(db.Shifts, db.DailyLogs),
+    [db.Shifts, db.DailyLogs]
+  );
 
   const shiftMap = useMemo(() => {
-    const m = new Map<string, Shift>();
-    for (const s of db.Shifts) {
-      if (s.isArchived) continue;
+    const m = new Map<string, ScheduleShift>();
+    for (const s of mergedShifts) {
       m.set(`${s.employeeId}__${s.date}`, s);
     }
     return m;
-  }, [db.Shifts]);
+  }, [mergedShifts]);
 
   const dailyLogLocMap = useMemo(() => {
     const m = new Map<string, string>();
-    for (const dl of db.DailyLogs) {
-      if (dl.isArchived || !dl.locationId) continue;
-      m.set(`${dl.employeeId}__${dl.date}`, dl.locationId);
+    const latestLogs = getLatestDailyLogsByEmpDate(db.DailyLogs);
+    for (const [key, dl] of latestLogs.entries()) {
+      if (dl.locationId) {
+        m.set(key, dl.locationId);
+      }
     }
     return m;
   }, [db.DailyLogs]);
@@ -265,9 +285,8 @@ export function ShiftsView() {
 
   const shiftsInWindowByEmp = useMemo(() => {
     const empSet = new Set(visibleEmployees.map((e) => e.id));
-    const map = new Map<string, Shift[]>();
-    for (const s of db.Shifts) {
-      if (s.isArchived) continue;
+    const map = new Map<string, ScheduleShift[]>();
+    for (const s of mergedShifts) {
       if (!empSet.has(s.employeeId)) continue;
       if (s.date < windowInfo.start || s.date > windowInfo.end) continue;
       const list = map.get(s.employeeId) ?? [];
@@ -278,7 +297,7 @@ export function ShiftsView() {
       list.sort((a, b) => a.date.localeCompare(b.date));
     }
     return map;
-  }, [db.Shifts, visibleEmployees, windowInfo.start, windowInfo.end]);
+  }, [mergedShifts, visibleEmployees, windowInfo.start, windowInfo.end]);
 
   const openCell = (employeeId: string, date: string) => {
     if (!perm.canCreate && !perm.canEdit) return;
@@ -286,7 +305,12 @@ export function ShiftsView() {
     const defaultAction = activeActions[0] ?? db.Actions.find((a) => !a.isArchived);
     setEditing(
       existing
-        ? { ...existing, locationId: resolveLocationId(employeeId, date, existing) }
+        ? {
+            ...existing,
+            id: existing.sourceDailyLogId ? undefined : existing.id,
+            sourceDailyLogId: existing.sourceDailyLogId,
+            locationId: resolveLocationId(employeeId, date, existing),
+          }
         : {
             employeeId,
             date,
@@ -394,35 +418,18 @@ export function ShiftsView() {
 
   const confirmDeleteShift = () => {
     if (!deleteTarget) return;
-    const res = deleteRecord('Shifts', deleteTarget.id);
-    if (res.ok) {
-      pushToast('success', 'Запис зайнятості видалено');
+    if (deleteTarget.sourceDailyLogId) {
+      const res = deleteRecord('DailyLogs', deleteTarget.sourceDailyLogId);
+      if (res.ok) {
+        pushToast('success', 'Запис зайнятості видалено');
+      }
+    } else {
+      const res = deleteRecord('Shifts', deleteTarget.id);
+      if (res.ok) {
+        pushToast('success', 'Запис зайнятості видалено');
+      }
     }
     setDeleteTarget(null);
-  };
-
-  const handleExport = () => {
-    exportToCsv(
-      `employment_${scale}_${windowInfo.start}.csv`,
-      [
-        { key: 'employee', label: 'Співробітник' },
-        { key: 'date', label: 'Дата' },
-        { key: 'type', label: 'Вид зайнятості' },
-        { key: 'location', label: 'Локація' },
-      ],
-      visibleEmployees.flatMap((emp) =>
-        (shiftsInWindowByEmp.get(emp.id) ?? []).map((s) => {
-          const locId = resolveLocationId(emp.id, s.date, s);
-          return {
-            employee: emp.fullName,
-            date: formatDateRu(s.date),
-            type: getShiftMeta(s.shiftType).label,
-            location: locId ? getLocationName(locId) : '',
-          };
-        })
-      )
-    );
-    pushToast('success', 'Табель експортовано у CSV');
   };
 
   const buildTimelineSegments = (empId: string) => {
@@ -461,16 +468,17 @@ export function ShiftsView() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Графік</h1>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {perm.canExport && (
-            <Button variant="secondary" size="sm" onClick={handleExport}>
-              <Download className="h-4 w-4" />
-              CSV
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+            {focusedShiftEmployeeId ? `Графік — ${getEmployeeName(focusedShiftEmployeeId)}` : 'Графік'}
+          </h1>
+          {focusedShiftEmployeeId && (
+            <Button variant="secondary" size="sm" onClick={clearFocusedShiftEmployee}>
+              Показати всіх
             </Button>
           )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
           {perm.canCreate && (
             <Button
               variant="primary"
@@ -792,26 +800,14 @@ export function ShiftsView() {
           </div>
         )}
 
-        {/* Legend footer matching VacationsView */}
-        <div className="flex flex-wrap items-center gap-4 border-t border-slate-200 dark:border-slate-800 px-4 py-2.5 text-[11px] text-slate-600 dark:text-slate-400 bg-slate-50/50 dark:bg-slate-900/50">
-          {activeActions.map((act) => (
-            <span key={act.id} className="inline-flex items-center gap-1.5">
-              <span
-                className={cn(
-                  'inline-flex h-2.5 w-4 rounded-sm border',
-                  ACTION_COLOR_STYLES[act.color] ?? ACTION_COLOR_STYLES.slate
-                )}
-              />
-              {act.name}
-            </span>
-          ))}
-          {windowInfo.todayPct !== null && (
-            <span className="inline-flex items-center gap-1.5 ml-auto text-emerald-600 dark:text-emerald-400">
+        {windowInfo.todayPct !== null && (
+          <div className="flex flex-wrap items-center justify-end border-t border-slate-200 dark:border-slate-800 px-4 py-2 text-[11px] text-emerald-600 dark:text-emerald-400 bg-slate-50/50 dark:bg-slate-900/50">
+            <span className="inline-flex items-center gap-1.5">
               <span className="h-3 w-0.5 bg-emerald-500" />
               Сьогодні ({formatShortDateRu(today)})
             </span>
-          )}
-        </div>
+          </div>
+        )}
       </Card>
 
       <Modal
@@ -897,16 +893,24 @@ export function ShiftsView() {
           </Field>
           <div className="flex items-center justify-between gap-2 pt-2">
             <div>
-              {editing?.id && (perm.canArchive || perm.canEdit) && (
+              {(editing?.id || editing?.sourceDailyLogId) && (perm.canArchive || perm.canEdit) && (
                 <Button
                   type="button"
                   variant="danger"
                   size="sm"
                   onClick={() => {
-                    const existing = db.Shifts.find((s) => s.id === editing.id);
-                    if (existing) {
-                      setModalOpen(false);
-                      setDeleteTarget(existing);
+                    if (editing.id) {
+                      const existing = db.Shifts.find((s) => s.id === editing.id);
+                      if (existing) {
+                        setModalOpen(false);
+                        setDeleteTarget(existing);
+                      }
+                    } else if (editing.sourceDailyLogId && editing.employeeId && editing.date) {
+                      const syn = shiftMap.get(`${editing.employeeId}__${editing.date}`);
+                      if (syn) {
+                        setModalOpen(false);
+                        setDeleteTarget(syn);
+                      }
                     }
                   }}
                 >

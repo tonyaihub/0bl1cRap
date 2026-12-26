@@ -70,6 +70,9 @@ interface AppContextValue {
   employeeModalId: string | null;
   openEmployeeModal: (employeeId: string) => void;
   closeEmployeeModal: () => void;
+  focusedShiftEmployeeId: string | null;
+  openEmployeeShifts: (employeeId: string) => void;
+  clearFocusedShiftEmployee: () => void;
   loginWithGoogle: () => Promise<{ ok: true } | { ok: false; error: string }>;
   logout: () => Promise<void>;
   refreshFromDb: () => Promise<void>;
@@ -132,6 +135,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [activeRoute, setActiveRoute] = useState<string>('dashboard');
   const [profileModalOpen, setProfileModalOpen] = useState<boolean>(false);
   const [employeeModalId, setEmployeeModalId] = useState<string | null>(null);
+  const [focusedShiftEmployeeId, setFocusedShiftEmployeeId] = useState<string | null>(null);
 
   useEffect(() => {
     dbRef.current = db;
@@ -145,10 +149,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     void testConnection();
   }, []);
 
+  useEffect(() => {
+    if (activeRoute !== 'shifts' && focusedShiftEmployeeId !== null) {
+      setFocusedShiftEmployeeId(null);
+    }
+  }, [activeRoute, focusedShiftEmployeeId]);
+
   const openEmployeeModal = useCallback((id: string) => {
     if (id) setEmployeeModalId(id);
   }, []);
   const closeEmployeeModal = useCallback(() => setEmployeeModalId(null), []);
+  const openEmployeeShifts = useCallback((id: string) => {
+    if (!id) return;
+    setFocusedShiftEmployeeId(id);
+    setActiveRoute('shifts');
+  }, []);
+  const clearFocusedShiftEmployee = useCallback(() => setFocusedShiftEmployeeId(null), []);
 
   useEffect(() => {
     const offToast = eventBus.on('toast:push', (toast) => {
@@ -702,6 +718,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     employeeModalId,
     openEmployeeModal,
     closeEmployeeModal,
+    focusedShiftEmployeeId,
+    openEmployeeShifts,
+    clearFocusedShiftEmployee,
     loginWithGoogle,
     logout,
     refreshFromDb,

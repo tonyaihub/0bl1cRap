@@ -81,20 +81,6 @@ export function EmployeeModal() {
             <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 leading-snug">
               {emp.fullName}
             </h2>
-            {(emp.rank || emp.callsign) && (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs font-medium">
-                {emp.rank && (
-                  <span className="text-slate-700 dark:text-slate-300">
-                    Звання: <strong className="font-semibold text-slate-900 dark:text-slate-100">{emp.rank}</strong>
-                  </span>
-                )}
-                {emp.callsign && (
-                  <span className="text-indigo-600 dark:text-indigo-400">
-                    Позивний: {emp.callsign}
-                  </span>
-                )}
-              </div>
-            )}
             <div className="text-sm text-slate-600 dark:text-slate-400">{emp.roleTitle || 'Співробітник'}</div>
             {(systemRoleName || isSelf) && (
               <div className="flex flex-wrap items-center gap-2 pt-1">

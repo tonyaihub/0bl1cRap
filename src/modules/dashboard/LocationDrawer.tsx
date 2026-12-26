@@ -4,7 +4,7 @@ import { AssetStatus, LocationAssignment, LocationItem } from '../../core/types'
 import { useApp } from '../../core/appContext';
 import { Avatar, Button, ConfirmDialog, Drawer, Field, Input, Select, StatusTag, Textarea } from '../../core/ui';
 import { getLocationTypeLabel } from '../../core/locationTypes';
-import { ACTION_COLOR_STYLES, cn, formatDateRu, formatShortName, nowIso, parseCsvIds, todayIso, uid } from '../../core/utils';
+import { cn, formatDateRu, formatShortName, nowIso, todayIso, uid } from '../../core/utils';
 
 const ASSET_STATUS_META: Record<AssetStatus, { label: string; tone: 'emerald' | 'slate' | 'amber' | 'rose' }> = {
   assigned: { label: 'Видано', tone: 'emerald' },
@@ -12,6 +12,35 @@ const ASSET_STATUS_META: Record<AssetStatus, { label: string; tone: 'emerald' | 
   maintenance: { label: 'На ремонті / ТО', tone: 'amber' },
   lost: { label: 'Втрачено', tone: 'rose' },
 };
+
+export function LocationStatusDot({
+  status,
+  className,
+}: {
+  status: LocationItem['status'];
+  className?: string;
+}) {
+  const meta =
+    status === 'active'
+      ? { dot: 'bg-emerald-500', ping: 'bg-emerald-400', label: 'Активна', pulse: true }
+      : status === 'in_development'
+        ? { dot: 'bg-amber-500', ping: 'bg-amber-400', label: 'У розробці', pulse: true }
+        : { dot: 'bg-slate-400 dark:bg-slate-500', ping: '', label: 'Неактивна', pulse: false };
+  return (
+    <span
+      className={cn('relative inline-flex h-2.5 w-2.5 shrink-0', className)}
+      title={meta.label}
+      aria-label={meta.label}
+    >
+      {meta.pulse && (
+        <span
+          className={cn('absolute inline-flex h-full w-full rounded-full opacity-75 animate-ping', meta.ping)}
+        />
+      )}
+      <span className={cn('relative inline-flex h-2.5 w-2.5 rounded-full', meta.dot)} />
+    </span>
+  );
+}
 
 export function LocationStatusBadge({ status }: { status: LocationItem['status'] }) {
   if (status === 'active') return <StatusTag tone="emerald">Активна</StatusTag>;
@@ -55,11 +84,10 @@ export function LocationDrawer({
   const today = todayIso();
   const canEditAssign = can('Locations').canEdit || can('LocationAssignments').canCreate || can('DailyLogs').canEdit;
 
-  const allowedActions = useMemo(() => {
-    if (!location) return [];
-    const ids = parseCsvIds(location.allowedActionIds);
-    return db.Actions.filter((a) => !a.isArchived && (ids.includes('*') || ids.includes(a.id)));
-  }, [db.Actions, location]);
+  const allowedActions = useMemo(
+    () => db.Actions.filter((a) => !a.isArchived && a.isActive),
+    [db.Actions]
+  );
 
   const locationAssets = useMemo(() => {
     if (!location) return [];
@@ -232,21 +260,23 @@ export function LocationDrawer({
       onClose={onClose}
       widthClass="max-w-3xl"
       title={location?.name ?? ''}
+      titlePrefix={location ? <LocationStatusDot status={location.status} /> : undefined}
       subtitle={location ? getLocationTypeLabel(location.type, db.Dictionaries) : ''}
-      headerRight={location ? <LocationStatusBadge status={location.status} /> : null}
     >
       {location && (
         <div className="space-y-6">
           {/* Meta */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/40 p-4">
-            <div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">Адреса / розташування</div>
-              <div className="mt-1 flex items-start gap-2 text-sm text-slate-900 dark:text-slate-100">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
-                <span>{location.address || 'Не вказано'}</span>
+            {location.address?.trim() && (
+              <div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">Адреса / розташування</div>
+                <div className="mt-1 flex items-start gap-2 text-sm text-slate-900 dark:text-slate-100">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+                  <span>{location.address}</span>
+                </div>
               </div>
-            </div>
-            <div>
+            )}
+            <div className={!location.address?.trim() ? 'sm:col-span-2' : undefined}>
               <div className="text-xs text-slate-500 dark:text-slate-400">Відповідальний керівник</div>
               <div className="mt-1 flex items-center gap-2">
                 {location.managerId ? (
@@ -261,12 +291,14 @@ export function LocationDrawer({
                 )}
               </div>
             </div>
-            <div className="sm:col-span-2 border-t border-slate-200 dark:border-slate-800 pt-3">
-              <div className="text-xs text-slate-500 dark:text-slate-400">Нотатки</div>
-              <p className="mt-1 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
-                {location.description || 'Нотаток немає.'}
-              </p>
-            </div>
+            {location.description?.trim() && (
+              <div className="sm:col-span-2 border-t border-slate-200 dark:border-slate-800 pt-3">
+                <div className="text-xs text-slate-500 dark:text-slate-400">Нотатки</div>
+                <p className="mt-1 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+                  {location.description}
+                </p>
+              </div>
+            )}
           </div>
 
           {/* Inline assign form */}

@@ -76,6 +76,7 @@ interface DrawerProps {
   open: boolean;
   onClose: () => void;
   title: string;
+  titlePrefix?: React.ReactNode;
   subtitle?: string;
   widthClass?: string;
   headerRight?: React.ReactNode;
@@ -87,6 +88,7 @@ export function Drawer({
   open,
   onClose,
   title,
+  titlePrefix,
   subtitle,
   widthClass = 'max-w-2xl',
   headerRight,
@@ -121,7 +123,10 @@ export function Drawer({
       >
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 dark:border-slate-800 px-6 py-4">
           <div className="min-w-0 flex-1">
-            <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 truncate">{title}</h3>
+            <h3 className="flex items-start gap-2 text-lg font-bold text-slate-900 dark:text-slate-100">
+              {titlePrefix && <span className="shrink-0 mt-0.5">{titlePrefix}</span>}
+              <span className="truncate">{title}</span>
+            </h3>
             {subtitle && <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>}
           </div>
           <div className="flex items-center gap-2 shrink-0">

@@ -1,8 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Plus, Search, RotateCcw, Pencil, Download, Trash2, MapPin } from 'lucide-react';
+import { Plus, Search, RotateCcw, Pencil, Trash2, MapPin } from 'lucide-react';
 import { Asset, AssetCondition, AssetStatus } from '../../core/types';
 import { useApp } from '../../core/appContext';
-import { exportToCsv } from '../../core/csv';
 import { Button, Card, ConfirmDialog, Field, Input, Modal, Select, StatusTag } from '../../core/ui';
 import { formatDateRu, formatShortName, nowIso, todayIso, uid } from '../../core/utils';
 
@@ -130,39 +129,6 @@ export function AssetsView() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {perm.canExport && (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                exportToCsv(
-                  'assets.csv',
-                  [
-                    { key: 'name', label: 'Найменування' },
-                    { key: 'category', label: 'Категорія' },
-                    { key: 'employee', label: 'Співробітник' },
-                    { key: 'location', label: 'Локація' },
-                    { key: 'serial', label: 'Серійний номер' },
-                    { key: 'status', label: 'Статус' },
-                    { key: 'assignedAt', label: 'Дата видачі' },
-                  ],
-                  filtered.map((a) => ({
-                    name: a.assetName,
-                    category: a.category,
-                    employee: getEmployeeName(a.employeeId),
-                    location: a.locationId ? getLocationName(a.locationId) : '',
-                    serial: a.serialNumber,
-                    status: STATUS_META[a.status].label,
-                    assignedAt: formatDateRu(a.assignedAt),
-                  }))
-                );
-                pushToast('success', 'Список активів експортовано');
-              }}
-            >
-              <Download className="h-4 w-4" />
-              CSV
-            </Button>
-          )}
           {perm.canCreate && (
             <Button variant="primary" size="sm" onClick={openCreate}>
               <Plus className="h-4 w-4" />

@@ -1,8 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Search, Download, Eye } from 'lucide-react';
+import { Search, Eye } from 'lucide-react';
 import { AuditLogEntry } from '../../core/types';
 import { useApp } from '../../core/appContext';
-import { exportToCsv } from '../../core/csv';
 import { Button, Card, Input, Modal, Select, StatusTag } from '../../core/ui';
 import { formatDateTimeRu } from '../../core/utils';
 
@@ -27,8 +26,7 @@ function prettyJson(raw: string): string {
 }
 
 export function AuditLogView() {
-  const { db, can, pushToast } = useApp();
-  const perm = can('AuditLog');
+  const { db } = useApp();
   const [search, setSearch] = useState('');
   const [entityFilter, setEntityFilter] = useState('all');
   const [actionFilter, setActionFilter] = useState('all');
@@ -62,35 +60,6 @@ export function AuditLogView() {
             Історія дій у режимі append-only ({filtered.length})
           </p>
         </div>
-        {perm.canExport && (
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              exportToCsv(
-                'audit_log.csv',
-                [
-                  { key: 'timestamp', label: 'Час' },
-                  { key: 'actor', label: 'Хто' },
-                  { key: 'entity', label: 'Таблиця' },
-                  { key: 'entityId', label: 'ID запису' },
-                  { key: 'action', label: 'Дія' },
-                ],
-                filtered.map((a) => ({
-                  timestamp: formatDateTimeRu(a.timestamp),
-                  actor: a.actorEmail,
-                  entity: a.entityType,
-                  entityId: a.entityId,
-                  action: ACTION_META[a.action].label,
-                }))
-              );
-              pushToast('success', 'Журнал змін експортовано');
-            }}
-          >
-            <Download className="h-4 w-4" />
-            CSV
-          </Button>
-        )}
       </div>
 
       <Card className="p-4">

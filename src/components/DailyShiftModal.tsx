@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarCheck2, MapPin } from 'lucide-react';
 import { useApp } from '../core/appContext';
 import { DailyLog, Shift } from '../core/types';
+import { getLatestDailyLogsByEmpDate } from '../core/shiftSync';
 import { Button, Field, Input, Modal, Select } from '../core/ui';
 import { addDaysIso, formatDateRu, formatShortName, nowIso, parseCsvIds, todayIso, uid } from '../core/utils';
 
@@ -12,13 +13,33 @@ export function DailyShiftModal({
   open: boolean;
   onDone: () => void;
 }) {
-  const { db, session, upsertRecord, batchUpsertRecords, pushToast } = useApp();
+  const { db, session, isAdmin, upsertRecord, batchUpsertRecords, pushToast } = useApp();
   const today = todayIso();
+
+  const activeEmployees = useMemo(
+    () => db.Employees.filter((e) => !e.isArchived && e.status !== 'dismissed'),
+    [db.Employees]
+  );
+
+  const hasOwnEmployee = useMemo(
+    () => db.Employees.some((e) => !e.isArchived && e.id === session.employeeId),
+    [db.Employees, session.employeeId]
+  );
+
+  const [selectedEmpId, setSelectedEmpId] = useState<string>('');
+  const targetEmployeeId = hasOwnEmployee
+    ? session.employeeId
+    : isAdmin && selectedEmpId && activeEmployees.some((e) => e.id === selectedEmpId)
+      ? selectedEmpId
+      : isAdmin && activeEmployees.length > 0
+        ? activeEmployees[0].id
+        : session.employeeId;
 
   const [selectedDate, setSelectedDate] = useState<string>(today);
   const [endDate, setEndDate] = useState<string>('');
   const [selectedActionId, setSelectedActionId] = useState<string>('');
   const [selectedLocationId, setSelectedLocationId] = useState<string>('');
+  const initKeyRef = useRef<string>('');
 
   const activeActions = useMemo(
     () => db.Actions.filter((a) => !a.isArchived && a.isActive),
@@ -34,20 +55,19 @@ export function DailyShiftModal({
     });
   }, [db.Locations, session.allowedLocationIds]);
 
+  const latestLogsMap = useMemo(() => getLatestDailyLogsByEmpDate(db.DailyLogs), [db.DailyLogs]);
+
   const existingShift = useMemo(
     () =>
       db.Shifts.find(
-        (s) => !s.isArchived && s.employeeId === session.employeeId && s.date === selectedDate
+        (s) => !s.isArchived && s.employeeId === targetEmployeeId && s.date === selectedDate
       ) ?? null,
-    [db.Shifts, session.employeeId, selectedDate]
+    [db.Shifts, targetEmployeeId, selectedDate]
   );
 
   const existingLog = useMemo(
-    () =>
-      db.DailyLogs.find(
-        (dl) => !dl.isArchived && dl.employeeId === session.employeeId && dl.date === selectedDate
-      ) ?? null,
-    [db.DailyLogs, session.employeeId, selectedDate]
+    () => latestLogsMap.get(`${targetEmployeeId}__${selectedDate}`) ?? null,
+    [latestLogsMap, targetEmployeeId, selectedDate]
   );
 
   const activeAssignment = useMemo(
@@ -55,34 +75,50 @@ export function DailyShiftModal({
       db.LocationAssignments.find(
         (la) =>
           !la.isArchived &&
-          la.employeeId === session.employeeId &&
+          la.employeeId === targetEmployeeId &&
           la.status !== 'completed' &&
           la.startDate <= selectedDate &&
           (!la.endDate || la.endDate >= selectedDate)
       ) ?? null,
-    [db.LocationAssignments, session.employeeId, selectedDate]
+    [db.LocationAssignments, targetEmployeeId, selectedDate]
   );
 
   useEffect(() => {
     if (open) {
       setSelectedDate(today);
       setEndDate('');
+      initKeyRef.current = '';
     }
   }, [open, today]);
 
   useEffect(() => {
     if (!open) return;
+    const key = `${targetEmployeeId}__${selectedDate}`;
+    if (initKeyRef.current === key) {
+      if (!selectedActionId && activeActions.length > 0) {
+        setSelectedActionId(activeActions[0].id);
+      }
+      return;
+    }
+    if (!existingShift && !existingLog && activeActions.length === 0) {
+      return;
+    }
+    initKeyRef.current = key;
     if (existingShift) {
       const matched = activeActions.find((a) => a.id === existingShift.shiftType);
       setSelectedActionId(matched?.id ?? activeActions[0]?.id ?? existingShift.shiftType);
       setSelectedLocationId(
         existingShift.locationId ?? existingLog?.locationId ?? activeAssignment?.locationId ?? ''
       );
+    } else if (existingLog) {
+      const matched = activeActions.find((a) => a.id === existingLog.actionId);
+      setSelectedActionId(matched?.id ?? activeActions[0]?.id ?? existingLog.actionId);
+      setSelectedLocationId(existingLog.locationId ?? activeAssignment?.locationId ?? '');
     } else {
       setSelectedActionId(activeActions[0]?.id ?? '');
-      setSelectedLocationId(existingLog?.locationId ?? activeAssignment?.locationId ?? '');
+      setSelectedLocationId(activeAssignment?.locationId ?? '');
     }
-  }, [open, selectedDate, existingShift, existingLog, activeAssignment, activeActions]);
+  }, [open, targetEmployeeId, selectedDate, existingShift, existingLog, activeAssignment, activeActions, selectedActionId]);
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -111,7 +147,7 @@ export function DailyShiftModal({
 
     const shiftRecords: Shift[] = dates.map((d) => {
       const existing = db.Shifts.find(
-        (s) => !s.isArchived && s.employeeId === session.employeeId && s.date === d
+        (s) => !s.isArchived && s.employeeId === targetEmployeeId && s.date === d
       );
       return existing
         ? {
@@ -123,7 +159,7 @@ export function DailyShiftModal({
           }
         : {
             id: uid('sh'),
-            employeeId: session.employeeId,
+            employeeId: targetEmployeeId,
             date: d,
             shiftType: selectedActionId,
             plannedHours: 8,
@@ -152,9 +188,7 @@ export function DailyShiftModal({
 
       if (chosenAction) {
         const logRecords: DailyLog[] = dates.map((d) => {
-          const existing = db.DailyLogs.find(
-            (dl) => !dl.isArchived && dl.employeeId === session.employeeId && dl.date === d
-          );
+          const existing = latestLogsMap.get(`${targetEmployeeId}__${d}`);
           return existing
             ? {
                 ...existing,
@@ -165,7 +199,7 @@ export function DailyShiftModal({
             : {
                 id: uid('dl'),
                 date: d,
-                employeeId: session.employeeId,
+                employeeId: targetEmployeeId,
                 locationId: selectedLocationId,
                 actionId: chosenAction.id,
                 startTime: '09:00',
@@ -213,6 +247,22 @@ export function DailyShiftModal({
               : 'Вкажіть дату, за потреби оберіть локацію та вид виконуваної дії — дані одразу відобразяться в графіку та на дашборді.'}
           </span>
         </div>
+
+        {!hasOwnEmployee && isAdmin && activeEmployees.length > 0 && (
+          <Field label="Співробітник" required>
+            <Select
+              value={targetEmployeeId}
+              onChange={(e) => setSelectedEmpId(e.target.value)}
+              required
+            >
+              {activeEmployees.map((emp) => (
+                <option key={emp.id} value={emp.id}>
+                  {formatShortName(emp.fullName)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
 
         <div className="grid grid-cols-2 gap-3">
           <Field label="Дата початку" required>

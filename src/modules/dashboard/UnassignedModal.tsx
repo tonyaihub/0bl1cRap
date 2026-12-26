@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { Download, Search, UserPlus, Clock, MapPin } from 'lucide-react';
+import { Search, UserPlus, Clock, MapPin } from 'lucide-react';
 import { DailyLog, Employee, LocationAssignment } from '../../core/types';
 import { useApp } from '../../core/appContext';
+import { buildShiftFromDailyLog } from '../../core/shiftSync';
 import { Avatar, Button, Field, Input, Modal, Select, StatusTag } from '../../core/ui';
-import { exportToCsv } from '../../core/csv';
 import { formatDateRu, formatShortName, nowIso, parseCsvIds, todayIso, uid } from '../../core/utils';
 
 export interface UnassignedRow {
@@ -90,12 +90,10 @@ export function UnassignedModal({
     setNote('');
   };
 
-  const selectedLocActions = useMemo(() => {
-    const loc = db.Locations.find((l) => l.id === locId);
-    if (!loc) return db.Actions.filter((a) => !a.isArchived && a.isActive);
-    const ids = parseCsvIds(loc.allowedActionIds);
-    return db.Actions.filter((a) => !a.isArchived && a.isActive && (ids.includes('*') || ids.includes(a.id)));
-  }, [db.Locations, db.Actions, locId]);
+  const selectedLocActions = useMemo(
+    () => db.Actions.filter((a) => !a.isArchived && a.isActive),
+    [db.Actions]
+  );
 
   const submitAssign = (e: React.FormEvent) => {
     e.preventDefault();
@@ -143,43 +141,13 @@ export function UnassignedModal({
     };
     const res = upsertRecord('DailyLogs', record);
     if (res.ok) {
-      pushToast('success', `Відмітку за ${formatDateRu(targetDate)} створено`);
+      const existingShift = db.Shifts.find(
+        (s) => !s.isArchived && s.employeeId === record.employeeId && s.date === record.date
+      );
+      upsertRecord('Shifts', buildShiftFromDailyLog(record, existingShift, session.email));
+      pushToast('success', `Відмітку за ${formatDateRu(targetDate)} створено та внесено в графік`);
       setQuickCheckInEmp(null);
     }
-  };
-
-  const handleExport = () => {
-    const showPhone = can('Employees').canEdit || can('AdminPanel').canManage;
-    const headers = [
-      { key: 'fullName', label: 'ПІБ' },
-      { key: 'roleTitle', label: 'Посада' },
-      { key: 'department', label: 'Відділ' },
-      { key: 'availability', label: 'Доступність' },
-      { key: 'lastLocation', label: 'Остання локація' },
-      { key: 'lastDate', label: 'Дата останнього виходу' },
-      ...(showPhone ? [{ key: 'phone', label: 'Телефон' }] : []),
-    ];
-    exportToCsv(
-      `unassigned_${targetDate}.csv`,
-      headers,
-      filtered.map((r) => ({
-        fullName: r.employee.fullName,
-        roleTitle: r.employee.roleTitle,
-        department: r.departmentLabel,
-        availability:
-          r.absenceReason === 'vacation'
-            ? 'У відпустці'
-            : r.absenceReason === 'sick'
-              ? 'Лікарняний'
-              : r.absenceReason === 'business_trip'
-                ? 'Відрядження'
-                : 'Вільний',
-        lastLocation: r.lastLocationName,
-        lastDate: r.lastSeenDate ? formatDateRu(r.lastSeenDate) : '—',
-        phone: r.employee.phone,
-      }))
-    );
-    pushToast('success', `Експортовано записів: ${filtered.length}`);
   };
 
   return (
@@ -190,15 +158,7 @@ export function UnassignedModal({
       title={`Незалучені співробітники — ${formatDateRu(targetDate)}`}
       subtitle={`Знайдено: ${filtered.length} із ${rows.length}`}
       footer={
-        <div className="flex w-full items-center justify-between gap-2">
-          {can('Employees').canExport ? (
-            <Button variant="secondary" size="sm" onClick={handleExport}>
-              <Download className="h-4 w-4" />
-              Експорт CSV
-            </Button>
-          ) : (
-            <div />
-          )}
+        <div className="flex w-full items-center justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
             Закрити
           </Button>

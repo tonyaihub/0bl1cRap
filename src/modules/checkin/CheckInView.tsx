@@ -3,6 +3,7 @@ import { CheckCircle2, Clock, MapPin, Pencil, Trash2 } from 'lucide-react';
 import { DailyLog } from '../../core/types';
 import { useApp } from '../../core/appContext';
 import { canAccessEmployeeByScope } from '../../core/permissions';
+import { buildShiftFromDailyLog } from '../../core/shiftSync';
 import { Avatar, Button, Card, ConfirmDialog, EmptyState, Field, Input, Select, StatusTag, Textarea } from '../../core/ui';
 import { ACTION_COLOR_STYLES, calcHoursBetween, cn, formatDateRu, formatShortName, nowIso, parseCsvIds, todayIso, uid } from '../../core/utils';
 
@@ -23,12 +24,10 @@ export function CheckInView() {
   const [selectedLocId, setSelectedLocId] = useState<string>(() => myLocations[0]?.id ?? '');
   const activeLocId = myLocations.some((l) => l.id === selectedLocId) ? selectedLocId : myLocations[0]?.id ?? '';
 
-  const availableActions = useMemo(() => {
-    const loc = db.Locations.find((l) => l.id === activeLocId);
-    if (!loc) return [];
-    const ids = parseCsvIds(loc.allowedActionIds);
-    return db.Actions.filter((a) => !a.isArchived && a.isActive && (ids.includes('*') || ids.includes(a.id)));
-  }, [db.Locations, db.Actions, activeLocId]);
+  const availableActions = useMemo(
+    () => db.Actions.filter((a) => !a.isArchived && a.isActive),
+    [db.Actions]
+  );
 
   const [selectedActionId, setSelectedActionId] = useState<string>('');
   const activeActionId = availableActions.some((a) => a.id === selectedActionId)
@@ -95,7 +94,11 @@ export function CheckInView() {
 
     const res = upsertRecord('DailyLogs', record);
     if (res.ok) {
-      pushToast('success', editingLog ? 'Відмітку оновлено' : 'Відмітку збережено та додано до черги');
+      const existingShift = db.Shifts.find(
+        (s) => !s.isArchived && s.employeeId === record.employeeId && s.date === record.date
+      );
+      upsertRecord('Shifts', buildShiftFromDailyLog(record, existingShift, session.email));
+      pushToast('success', editingLog ? 'Відмітку оновлено' : 'Відмітку збережено та додано до графіка');
       setComment('');
       setEditingLog(null);
     }
@@ -127,6 +130,28 @@ export function CheckInView() {
     if (!deleteTarget) return;
     const res = deleteRecord('DailyLogs', deleteTarget.id);
     if (res.ok) {
+      const remainingLogs = db.DailyLogs.filter(
+        (dl) =>
+          !dl.isArchived &&
+          dl.id !== deleteTarget.id &&
+          dl.employeeId === deleteTarget.employeeId &&
+          dl.date === deleteTarget.date
+      ).sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+      const existingShift = db.Shifts.find(
+        (s) =>
+          !s.isArchived &&
+          s.employeeId === deleteTarget.employeeId &&
+          s.date === deleteTarget.date
+      );
+      if (remainingLogs.length > 0) {
+        upsertRecord('Shifts', buildShiftFromDailyLog(remainingLogs[0], existingShift, session.email));
+      } else if (
+        existingShift &&
+        existingShift.shiftType === deleteTarget.actionId &&
+        (existingShift.locationId ?? '') === deleteTarget.locationId
+      ) {
+        deleteRecord('Shifts', existingShift.id);
+      }
       pushToast('success', 'Відмітку видалено');
       if (editingLog?.id === deleteTarget.id) {
         setEditingLog(null);

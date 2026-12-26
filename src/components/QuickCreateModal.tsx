@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { ClipboardCheck, UserPlus, Package, Palmtree, CalendarDays } from 'lucide-react';
 import { useApp } from '../core/appContext';
 import { DailyLog } from '../core/types';
+import { buildShiftFromDailyLog } from '../core/shiftSync';
 import { Button, Field, Input, Modal, Select, Textarea } from '../core/ui';
-import { nowIso, parseCsvIds, todayIso, uid } from '../core/utils';
+import { nowIso, todayIso, uid } from '../core/utils';
 
 export function QuickCreateModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { db, session, upsertRecord, pushToast, setActiveRoute } = useApp();
@@ -14,13 +15,7 @@ export function QuickCreateModal({ open, onClose }: { open: boolean; onClose: ()
   const [actionId, setActionId] = useState(db.Actions[0]?.id ?? '');
   const [comment, setComment] = useState('');
 
-  const selectedLoc = db.Locations.find((l) => l.id === locId);
-  const actionsForLoc = db.Actions.filter((a) => {
-    if (a.isArchived || !a.isActive) return false;
-    if (!selectedLoc) return true;
-    const ids = parseCsvIds(selectedLoc.allowedActionIds);
-    return ids.includes('*') || ids.includes(a.id);
-  });
+  const actionsForLoc = db.Actions.filter((a) => !a.isArchived && a.isActive);
 
   const handleClose = () => {
     setMode('menu');
@@ -29,12 +24,21 @@ export function QuickCreateModal({ open, onClose }: { open: boolean; onClose: ()
 
   const submitQuickLog = (e: React.FormEvent) => {
     e.preventDefault();
+    const resolvedLocId = activeLocs.some((l) => l.id === locId) ? locId : activeLocs[0]?.id ?? '';
+    const resolvedActionId = actionsForLoc.some((a) => a.id === actionId)
+      ? actionId
+      : actionsForLoc[0]?.id ?? '';
+    if (!resolvedLocId || !resolvedActionId) {
+      pushToast('warning', 'Оберіть локацію та дію');
+      return;
+    }
+    const today = todayIso();
     const record: DailyLog = {
       id: uid('dl'),
-      date: todayIso(),
+      date: today,
       employeeId: session.employeeId,
-      locationId: locId,
-      actionId: actionsForLoc.some((a) => a.id === actionId) ? actionId : actionsForLoc[0]?.id ?? actionId,
+      locationId: resolvedLocId,
+      actionId: resolvedActionId,
       startTime: '09:00',
       endTime: '17:00',
       hours: 8,
@@ -47,7 +51,11 @@ export function QuickCreateModal({ open, onClose }: { open: boolean; onClose: ()
     };
     const res = upsertRecord('DailyLogs', record);
     if (res.ok) {
-      pushToast('success', 'Швидку відмітку за сьогодні збережено');
+      const existingShift = db.Shifts.find(
+        (s) => !s.isArchived && s.employeeId === record.employeeId && s.date === record.date
+      );
+      upsertRecord('Shifts', buildShiftFromDailyLog(record, existingShift, session.email));
+      pushToast('success', 'Швидку відмітку за сьогодні збережено в графіку');
       setComment('');
       handleClose();
     }

@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { Download, MapPin, Plus, Search, Pencil, Trash2 } from 'lucide-react';
+import { MapPin, Plus, Search, Pencil, Trash2 } from 'lucide-react';
 import { Employee, EmployeeStatus, Shift } from '../../core/types';
 import { useApp } from '../../core/appContext';
 import { canAccessEmployeeByScope } from '../../core/permissions';
-import { exportToCsv } from '../../core/csv';
 import { getShiftDefinitions } from '../../core/shiftTypes';
+import { getLatestDailyLogsByEmpDate, mergeShiftsWithDailyLogs } from '../../core/shiftSync';
 import { Avatar, Button, Card, ConfirmDialog, Drawer, Field, Input, Select, StatusTag, Textarea } from '../../core/ui';
 import { ACTION_COLOR_STYLES, cn, formatDateRu, formatShortName, generatePinCode, nowIso, parseCsvIds, todayIso, uid } from '../../core/utils';
 
@@ -35,6 +35,7 @@ export function EmployeesView() {
     batchDeleteRecords,
     pushToast,
     setProfileModalOpen,
+    openEmployeeShifts,
     getLocationName,
   } = useApp();
   const perm = can('Employees');
@@ -115,11 +116,14 @@ export function EmployeesView() {
     };
   };
 
+  const latestDailyLogsMap = useMemo(
+    () => getLatestDailyLogsByEmpDate(db.DailyLogs),
+    [db.DailyLogs]
+  );
+
   const resolveShiftLocationId = (employeeId: string, shift: Shift): string => {
     if (shift.locationId) return shift.locationId;
-    const fromLog = db.DailyLogs.find(
-      (dl) => !dl.isArchived && dl.employeeId === employeeId && dl.date === shift.date && dl.locationId
-    )?.locationId;
+    const fromLog = latestDailyLogsMap.get(`${employeeId}__${shift.date}`)?.locationId;
     if (fromLog) return fromLog;
     if (shift.shiftType === 'vacation' || shift.shiftType === 'sick' || shift.shiftType === 'day_off') {
       return '';
@@ -149,10 +153,8 @@ export function EmployeesView() {
         continue;
       }
 
-      const todayLog = db.DailyLogs.find(
-        (dl) => !dl.isArchived && dl.employeeId === emp.id && dl.date === today && dl.locationId && activeLocIds.has(dl.locationId)
-      );
-      if (todayLog) {
+      const todayLog = latestDailyLogsMap.get(`${emp.id}__${today}`);
+      if (todayLog?.locationId && activeLocIds.has(todayLog.locationId)) {
         map.set(emp.id, todayLog.locationId);
         continue;
       }
@@ -175,14 +177,14 @@ export function EmployeesView() {
       }
     }
     return map;
-  }, [db.Employees, db.Locations, db.Shifts, db.DailyLogs, db.LocationAssignments, today]);
+  }, [db.Employees, db.Locations, db.Shifts, latestDailyLogsMap, db.LocationAssignments, today]);
 
   const detailEmpShifts = useMemo(() => {
     if (!detailEmp) return [];
-    return db.Shifts.filter((s) => !s.isArchived && s.employeeId === detailEmp.id).sort((a, b) =>
-      b.date.localeCompare(a.date)
-    );
-  }, [db.Shifts, detailEmp]);
+    return mergeShiftsWithDailyLogs(db.Shifts, db.DailyLogs)
+      .filter((s) => s.employeeId === detailEmp.id)
+      .sort((a, b) => b.date.localeCompare(a.date));
+  }, [db.Shifts, db.DailyLogs, detailEmp]);
 
   const openCreate = () => {
     setEditing(null);
@@ -290,32 +292,6 @@ export function EmployeesView() {
     setConfirmArchive(null);
   };
 
-  const handleExport = () => {
-    const showSensitive = perm.canEdit || can('AdminPanel').canManage;
-    exportToCsv(
-      'employees.csv',
-      [
-        { key: 'fullName', label: 'ПІБ' },
-        { key: 'rank', label: 'Звання' },
-        { key: 'callsign', label: 'Позивний' },
-        { key: 'birthDate', label: 'День народження' },
-        { key: 'roleTitle', label: 'Посада' },
-        { key: 'status', label: 'Статус' },
-        ...(showSensitive ? [{ key: 'phone', label: 'Телефон' }] : []),
-      ],
-      visibleEmployees.map((e) => ({
-        fullName: e.fullName,
-        rank: e.rank ?? '',
-        callsign: e.callsign ?? '',
-        birthDate: e.birthDate ? formatDateRu(e.birthDate) : '',
-        roleTitle: e.roleTitle,
-        status: EMP_STATUS_META[e.status].label,
-        phone: e.phone,
-      }))
-    );
-    pushToast('success', `Вивантажено ${visibleEmployees.length} співробітників`);
-  };
-
   const allSelected = visibleEmployees.length > 0 && selectedIds.length === visibleEmployees.length;
 
   return (
@@ -328,12 +304,6 @@ export function EmployeesView() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {perm.canExport && (
-            <Button variant="secondary" size="sm" onClick={handleExport}>
-              <Download className="h-4 w-4" />
-              CSV
-            </Button>
-          )}
           {perm.canCreate && (
             <Button variant="primary" size="sm" onClick={openCreate}>
               <Plus className="h-4 w-4" />
@@ -514,11 +484,6 @@ export function EmployeesView() {
         open={Boolean(detailEmp)}
         onClose={() => setDetailEmpId(null)}
         title={detailEmp?.fullName ?? ''}
-        subtitle={
-          detailEmp
-            ? [detailEmp.rank, detailEmp.callsign, detailEmp.roleTitle].filter(Boolean).join(' · ')
-            : ''
-        }
         footer={
           detailEmp && (perm.canEdit || perm.canArchive) ? (
             <>
@@ -555,7 +520,7 @@ export function EmployeesView() {
                 [
                   ['profile', 'Профіль'],
                   ['shifts', 'Зайнятість'],
-                  ['assets', 'Активи'],
+                  ['assets', 'Майно'],
                 ] as const
               ).map(([tab, label]) => (
                 <button
@@ -583,6 +548,10 @@ export function EmployeesView() {
                 <div>
                   <span className="text-xs text-slate-500 dark:text-slate-400">Позивний</span>
                   <div className="mt-0.5 font-medium text-slate-900 dark:text-slate-100">{detailEmp.callsign || '—'}</div>
+                </div>
+                <div>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">Посада</span>
+                  <div className="mt-0.5 font-medium text-slate-900 dark:text-slate-100">{detailEmp.roleTitle || '—'}</div>
                 </div>
                 <div>
                   <span className="text-xs text-slate-500 dark:text-slate-400">День народження</span>
@@ -628,55 +597,72 @@ export function EmployeesView() {
                     Записів зайнятості у графіку ще немає
                   </p>
                 ) : (
-                  detailEmpShifts.map((s) => {
-                    const meta = getShiftMeta(s.shiftType);
-                    const locId = resolveShiftLocationId(detailEmp.id, s);
-                    const locName = locId ? getLocationName(locId) : '';
-                    const isToday = s.date === today;
-                    return (
-                      <div
-                        key={s.id}
-                        className={cn(
-                          'rounded-lg border px-3.5 py-2.5 text-xs space-y-1.5',
-                          isToday
-                            ? 'border-emerald-500/40 bg-emerald-500/[0.06]'
-                            : 'border-slate-200 dark:border-slate-800'
-                        )}
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="tabular-nums font-semibold text-slate-900 dark:text-slate-100">
-                              {formatDateRu(s.date)}
-                            </span>
-                            {isToday && (
-                              <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
-                                Сьогодні
+                  <>
+                    {detailEmpShifts.slice(0, 6).map((s) => {
+                      const meta = getShiftMeta(s.shiftType);
+                      const locId = resolveShiftLocationId(detailEmp.id, s);
+                      const locName = locId ? getLocationName(locId) : '';
+                      const isToday = s.date === today;
+                      return (
+                        <div
+                          key={s.id}
+                          className={cn(
+                            'rounded-lg border px-3.5 py-2.5 text-xs space-y-1.5',
+                            isToday
+                              ? 'border-emerald-500/40 bg-emerald-500/[0.06]'
+                              : 'border-slate-200 dark:border-slate-800'
+                          )}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <span className="tabular-nums font-semibold text-slate-900 dark:text-slate-100">
+                                {formatDateRu(s.date)}
                               </span>
-                            )}
+                              {isToday && (
+                                <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                                  Сьогодні
+                                </span>
+                              )}
+                            </div>
+                            <span
+                              className={cn(
+                                'inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium',
+                                meta.cls
+                              )}
+                            >
+                              {meta.label}
+                            </span>
                           </div>
-                          <span
-                            className={cn(
-                              'inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium',
-                              meta.cls
-                            )}
-                          >
-                            {meta.label}
-                          </span>
+                          {locName && locName !== '—' && (
+                            <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                              <MapPin className="h-3 w-3 shrink-0" />
+                              <span className="truncate">{locName}</span>
+                            </div>
+                          )}
+                          {s.note && (
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-pre-wrap">
+                              {s.note}
+                            </div>
+                          )}
                         </div>
-                        {locName && locName !== '—' && (
-                          <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                            <MapPin className="h-3 w-3 shrink-0" />
-                            <span className="truncate">{locName}</span>
-                          </div>
-                        )}
-                        {s.note && (
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-pre-wrap">
-                            {s.note}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })
+                      );
+                    })}
+                    <div className="pt-1">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        className="w-full"
+                        onClick={() => {
+                          const empId = detailEmp.id;
+                          setDetailEmpId(null);
+                          openEmployeeShifts(empId);
+                        }}
+                      >
+                        Показати ще..
+                      </Button>
+                    </div>
+                  </>
                 )}
               </div>
             )}
@@ -693,7 +679,7 @@ export function EmployeesView() {
                   </div>
                 ))}
                 {db.Assets.filter((a) => !a.isArchived && a.employeeId === detailEmp.id).length === 0 && (
-                  <p className="text-sm text-slate-500">Виданих активів немає</p>
+                  <p className="text-sm text-slate-500">Виданого майна немає</p>
                 )}
               </div>
             )}
@@ -730,15 +716,6 @@ export function EmployeesView() {
             <Field label="Позивний">
               <Input value={form.callsign ?? ''} onChange={(e) => setForm({ ...form, callsign: e.target.value })} />
             </Field>
-            <Field label="Email">
-              <Input type="email" value={form.email ?? ''} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-            </Field>
-            <Field label="Телефон">
-              <Input value={form.phone ?? ''} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-            </Field>
-            <Field label="День народження">
-              <Input type="date" value={form.birthDate ?? ''} onChange={(e) => setForm({ ...form, birthDate: e.target.value })} />
-            </Field>
             <Field label="Посада" required>
               <Input
                 value={form.roleTitle ?? ''}
@@ -751,6 +728,15 @@ export function EmployeesView() {
                   <option key={r.id} value={r.label} />
                 ))}
               </datalist>
+            </Field>
+            <Field label="День народження">
+              <Input type="date" value={form.birthDate ?? ''} onChange={(e) => setForm({ ...form, birthDate: e.target.value })} />
+            </Field>
+            <Field label="Email">
+              <Input type="email" value={form.email ?? ''} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+            </Field>
+            <Field label="Телефон">
+              <Input value={form.phone ?? ''} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
             </Field>
             <div className="sm:col-span-2">
               <Field label="Примітки">

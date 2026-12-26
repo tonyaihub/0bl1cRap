@@ -3,7 +3,6 @@ import {
   CalendarRange,
   ChevronLeft,
   ChevronRight,
-  Download,
   List,
   Palmtree,
   Pencil,
@@ -13,7 +12,6 @@ import {
 } from 'lucide-react';
 import { Vacation, VacationStatus, VacationType } from '../../core/types';
 import { useApp } from '../../core/appContext';
-import { exportToCsv } from '../../core/csv';
 import { Avatar, Button, Card, ConfirmDialog, Field, Input, Modal, Select, StatusTag, Textarea } from '../../core/ui';
 import { addDaysIso, cn, formatDateRu, formatShortName, nowIso, todayIso, uid } from '../../core/utils';
 
@@ -420,39 +418,6 @@ export function VacationsView() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {perm.canExport && (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                exportToCsv(
-                  'vacations.csv',
-                  [
-                    { key: 'employee', label: 'Співробітник' },
-                    { key: 'type', label: 'Тип' },
-                    { key: 'startDate', label: 'Початок' },
-                    { key: 'endDate', label: 'Закінчення' },
-                    { key: 'days', label: 'Днів' },
-                    { key: 'status', label: 'Статус' },
-                    { key: 'note', label: 'Нотатка' },
-                  ],
-                  filtered.map(({ record: v, computedStatus }) => ({
-                    employee: getEmployeeName(v.employeeId),
-                    type: VACATION_TYPE_LABELS[v.vacationType],
-                    startDate: formatDateRu(v.startDate),
-                    endDate: formatDateRu(v.endDate),
-                    days: diffDaysInclusive(v.startDate, v.endDate),
-                    status: VACATION_STATUS_LABELS[computedStatus],
-                    note: v.note,
-                  }))
-                );
-                pushToast('success', 'Графік відпусток експортовано');
-              }}
-            >
-              <Download className="h-4 w-4" />
-              CSV
-            </Button>
-          )}
           {perm.canCreate && (
             <Button variant="primary" size="sm" onClick={() => openCreate()}>
               <Plus className="h-4 w-4" />

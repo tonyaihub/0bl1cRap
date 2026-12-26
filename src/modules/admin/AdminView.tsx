@@ -2031,7 +2031,6 @@ const PERMISSION_FLAGS: Array<{
   { key: 'canCreate', short: 'С', label: 'Створення' },
   { key: 'canEdit', short: 'З', label: 'Зміна' },
   { key: 'canArchive', short: 'В', label: 'Видалення' },
-  { key: 'canExport', short: 'Е', label: 'Експорт' },
   { key: 'canManage', short: 'К', label: 'Керування' },
 ];
 

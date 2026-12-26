@@ -5,19 +5,17 @@ import {
   Database,
   Grid,
   List,
-  Search,
   Sparkles,
   Upload,
   UserMinus,
   Users,
   Palmtree,
 } from 'lucide-react';
-import { LocationItem } from '../../core/types';
 import { useApp } from '../../core/appContext';
 import { canAccessEmployeeByScope } from '../../core/permissions';
 import { AvatarStack, Button, Card, Input } from '../../core/ui';
 import { cn, formatDateRu, formatShortName, todayIso } from '../../core/utils';
-import { LocationDrawer, LocationStatusBadge } from './LocationDrawer';
+import { LocationDrawer, LocationStatusDot } from './LocationDrawer';
 import { UnassignedModal, UnassignedRow } from './UnassignedModal';
 
 export function DashboardView() {
@@ -36,8 +34,6 @@ export function DashboardView() {
   } = useApp();
   const today = todayIso();
 
-  const [locSearch, setLocSearch] = useState('');
-  const [locStatus, setLocStatus] = useState<'all' | LocationItem['status']>('all');
   const [locView, setLocView] = useState<'grid' | 'list'>('grid');
   const [selectedLocId, setSelectedLocId] = useState<string | null>(null);
   const [unassignedDate, setUnassignedDate] = useState(today);
@@ -101,15 +97,10 @@ export function DashboardView() {
     return stats;
   }, [db.Locations, db.LocationAssignments, db.DailyLogs, db.Employees, today]);
 
-  const filteredLocations = useMemo(() => {
-    const q = locSearch.trim().toLowerCase();
-    return db.Locations.filter((l) => {
-      if (l.isArchived) return false;
-      if (locStatus !== 'all' && l.status !== locStatus) return false;
-      if (!q) return true;
-      return l.name.toLowerCase().includes(q) || l.address.toLowerCase().includes(q);
-    });
-  }, [db.Locations, locSearch, locStatus]);
+  const filteredLocations = useMemo(
+    () => db.Locations.filter((l) => !l.isArchived),
+    [db.Locations]
+  );
 
   // Unassigned employees calculation (Section 12)
   const unassignedData = useMemo(() => {
@@ -318,43 +309,6 @@ export function DashboardView() {
           </div>
         </div>
 
-        {/* Filters */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-            <Input
-              value={locSearch}
-              onChange={(e) => setLocSearch(e.target.value)}
-              placeholder="Пошук за назвою локації..."
-              className="pl-9"
-            />
-          </div>
-          <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-100 dark:bg-slate-800/80 p-1">
-            {(
-              [
-                ['all', 'Усі'],
-                ['active', 'Активні'],
-                ['in_development', 'У розробці'],
-                ['inactive', 'Неактивні'],
-              ] as const
-            ).map(([status, label]) => (
-              <button
-                key={status}
-                type="button"
-                onClick={() => setLocStatus(status)}
-                className={cn(
-                  'rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap',
-                  locStatus === status
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-
         {/* Cards Grid / List */}
         {locView === 'grid' ? (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -367,12 +321,10 @@ export function DashboardView() {
                   className="flex flex-col justify-between p-5"
                 >
                   <div>
-                    <div className="flex items-start justify-between gap-3">
-                      <h3 className="min-w-0 text-base font-bold text-slate-900 dark:text-slate-100 truncate">
-                        {loc.name}
-                      </h3>
-                      <LocationStatusBadge status={loc.status} />
-                    </div>
+                    <h3 className="flex items-start gap-2 min-w-0 text-base font-bold text-slate-900 dark:text-slate-100">
+                      <LocationStatusDot status={loc.status} className="mt-0.5" />
+                      <span className="truncate">{loc.name}</span>
+                    </h3>
                   </div>
 
                   <div className="mt-5 flex items-center justify-between border-t border-slate-100 dark:border-slate-800/90 pt-3.5">
@@ -400,7 +352,6 @@ export function DashboardView() {
               <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-500 dark:text-slate-400">
                 <tr>
                   <th className="px-4 py-2.5 font-medium">Локація</th>
-                  <th className="px-4 py-2.5 font-medium">Статус</th>
                   <th className="px-4 py-2.5 text-right font-medium">Співробітники</th>
                 </tr>
               </thead>
@@ -414,10 +365,10 @@ export function DashboardView() {
                       className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40"
                     >
                       <td className="px-4 py-3">
-                        <div className="font-semibold text-slate-900 dark:text-slate-100">{loc.name}</div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <LocationStatusBadge status={loc.status} />
+                        <div className="flex items-start gap-2 font-semibold text-slate-900 dark:text-slate-100">
+                          <LocationStatusDot status={loc.status} className="mt-0.5" />
+                          <span>{loc.name}</span>
+                        </div>
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="inline-flex items-center gap-3">
