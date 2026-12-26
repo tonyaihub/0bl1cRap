@@ -81,7 +81,9 @@ export function EmployeeModal() {
             <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 leading-snug">
               {emp.fullName}
             </h2>
-            <div className="text-sm text-slate-600 dark:text-slate-400">{emp.roleTitle || 'Співробітник'}</div>
+            {emp.roleTitle && (
+              <div className="text-sm text-slate-600 dark:text-slate-400">{emp.roleTitle}</div>
+            )}
             {(systemRoleName || isSelf) && (
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 {systemRoleName && (

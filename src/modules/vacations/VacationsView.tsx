@@ -489,7 +489,7 @@ export function VacationsView() {
                           {formatShortName(name)}
                         </div>
                         <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                          {emp?.roleTitle || 'Співробітник'}
+                          {emp?.roleTitle}
                         </div>
                       </div>
                     </button>

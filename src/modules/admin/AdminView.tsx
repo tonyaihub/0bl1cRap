@@ -697,7 +697,7 @@ function UsersRolesTab({
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     const fullName = (empForm.fullName ?? '').trim();
-    const roleTitle = (empForm.roleTitle ?? '').trim() || 'Співробітник';
+    const roleTitle = (empForm.roleTitle ?? '').trim();
     if (!fullName) {
       setEditorTab('profile');
       pushToast('error', 'Вкажіть ПІБ користувача');
@@ -961,12 +961,11 @@ function UsersRolesTab({
                   placeholder="T-001"
                 />
               </Field>
-              <Field label="Посада" required>
+              <Field label="Посада">
                 <Input
                   value={empForm.roleTitle ?? ''}
                   onChange={(e) => setEmpForm({ ...empForm, roleTitle: e.target.value })}
                   list="admin-role-titles-list"
-                  required
                 />
                 <datalist id="admin-role-titles-list">
                   {roleTitles.map((r) => (

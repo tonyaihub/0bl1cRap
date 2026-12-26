@@ -152,7 +152,7 @@ export function buildFirestorePayload(
         email: clampStr(rawRecord.email, 200, '').trim(),
         phone: clampStr(rawRecord.phone, 64, ''),
         departmentId: clampStr(rawRecord.departmentId, 128, ''),
-        roleTitle: clampStr(rawRecord.roleTitle, 200, 'Співробітник').trim() || 'Співробітник',
+        roleTitle: clampStr(rawRecord.roleTitle, 200, '').trim(),
         managerId: clampStr(rawRecord.managerId, 128, ''),
         status: ['active', 'vacation', 'sick', 'business_trip', 'inactive', 'dismissed'].includes(String(rawRecord.status))
           ? String(rawRecord.status)

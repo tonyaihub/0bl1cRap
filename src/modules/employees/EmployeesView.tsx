@@ -716,12 +716,11 @@ export function EmployeesView() {
             <Field label="Позивний">
               <Input value={form.callsign ?? ''} onChange={(e) => setForm({ ...form, callsign: e.target.value })} />
             </Field>
-            <Field label="Посада" required>
+            <Field label="Посада">
               <Input
                 value={form.roleTitle ?? ''}
                 onChange={(e) => setForm({ ...form, roleTitle: e.target.value })}
                 list="emp-role-titles-list"
-                required
               />
               <datalist id="emp-role-titles-list">
                 {roleTitleOptions.map((r) => (

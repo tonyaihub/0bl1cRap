@@ -19,7 +19,7 @@ export const employeeSchema = z.object({
   email: z.string().email('Некоректний email').or(z.literal('')),
   phone: z.string(),
   departmentId: z.string(),
-  roleTitle: z.string().min(1, 'Вкажіть посаду'),
+  roleTitle: z.string(),
   managerId: z.string(),
   status: z.enum(['active', 'vacation', 'sick', 'business_trip', 'inactive', 'dismissed']),
   hireDate: z.string(),
