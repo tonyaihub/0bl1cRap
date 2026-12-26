@@ -17,7 +17,15 @@ var CONFIG = {
   // Leave empty to disable the shared token check.
   TOKEN: '',
   TABLES: {
-    users: { sheetTitle: 'users', title: 'Користувачі' },
+    users: {
+      sheetTitle: 'Особовий склад',
+      title: 'Особовий склад',
+      aliases: ['users'],
+      columns: [
+        'id', 'ПІБ', 'Позивний', 'Звання', 'Посада', 'Телефон', 'Email', 'Відділ',
+        'Дата народження', 'Дата прийому до підрозділу', 'Примітки'
+      ]
+    },
     maino: { sheetTitle: 'maino', title: 'Майно' },
     vacation: { sheetTitle: 'vacation', title: 'Відпустки' },
     work: { sheetTitle: 'work', title: 'Графік робіт' },
@@ -91,7 +99,7 @@ function ping() {
 
 function readTable(tableKey) {
   var table = requireTable_(tableKey);
-  var sheet = getSheet_(table.sheetTitle);
+  var sheet = getSheet_(table);
   var values = sheet.getDataRange().getValues();
   var rows = [];
   if (values.length > 1) {
@@ -114,10 +122,14 @@ function readTable(tableKey) {
 
 function writeTable(tableKey, rows, replaceAll) {
   var table = requireTable_(tableKey);
-  var sheet = getSheet_(table.sheetTitle);
+  var sheet = getSheet_(table);
   var normalized = rows.map(function (r) {
     return r && typeof r === 'object' ? r : {};
   });
+
+  if (table.columns && table.columns.length) {
+    return writeFixedColumns_(tableKey, table, sheet, normalized, replaceAll);
+  }
 
   if (replaceAll || sheet.getLastRow() <= 1) {
     var headers = collectHeaders_(normalized, sheet.getRange(1, 1, 1, Math.max(1, sheet.getLastColumn())).getValues()[0]);
@@ -167,6 +179,55 @@ function writeTable(tableKey, rows, replaceAll) {
   return jsonResponse({ ok: true, table: tableKey, appended: appended, updated: updated });
 }
 
+function writeFixedColumns_(tableKey, table, sheet, rows, replaceAll) {
+  var columns = table.columns;
+  var current = sheet.getDataRange().getValues();
+  var existingHeaders = current.length > 0 ? current[0].map(String) : [];
+  var layoutMatches =
+    existingHeaders.length === columns.length &&
+    columns.every(function (col, i) { return existingHeaders[i] === col; });
+
+  if (replaceAll || !layoutMatches) {
+    sheet.clearContents();
+    writeHeaders_(sheet, columns);
+    if (rows.length > 0) {
+      var matrix = rows.map(function (row) {
+        return columns.map(function (col) { return toCell_(row[col]); });
+      });
+      sheet.getRange(2, 1, matrix.length, columns.length).setValues(matrix);
+    }
+    return jsonResponse({ ok: true, table: tableKey, written: rows.length, replaced: true });
+  }
+
+  var idCol = columns.indexOf('id');
+  var indexById = {};
+  for (var i = 1; i < current.length; i++) {
+    if (idCol >= 0 && current[i][idCol] !== '' && current[i][idCol] !== null) {
+      indexById[String(current[i][idCol])] = i + 1;
+    }
+  }
+
+  var appended = 0;
+  var updated = 0;
+  rows.forEach(function (row) {
+    var values = columns.map(function (col) { return toCell_(row[col]); });
+    var rowNum = idCol >= 0 ? indexById[String(row.id)] : undefined;
+    if (rowNum) {
+      var existing = sheet.getRange(rowNum, 1, 1, values.length).getValues()[0];
+      for (var c = 0; c < columns.length; c++) {
+        if (row[columns[c]] === undefined) values[c] = existing[c];
+      }
+      sheet.getRange(rowNum, 1, 1, values.length).setValues([values]);
+      updated++;
+    } else {
+      sheet.appendRow(values);
+      appended++;
+    }
+  });
+
+  return jsonResponse({ ok: true, table: tableKey, appended: appended, updated: updated });
+}
+
 function requireTable_(tableKey) {
   var key = String(tableKey || '').trim();
   if (!key || !CONFIG.TABLES[key]) {
@@ -195,14 +256,24 @@ function getFolder_() {
   return DriveApp.createFolder(CONFIG.FOLDER_NAME);
 }
 
-function getSheet_(sheetTitle) {
+function getSheet_(table) {
   var ss = getSpreadsheet_();
-  var sheet = ss.getSheetByName(sheetTitle);
+  var sheet = ss.getSheetByName(table.sheetTitle);
+  if (!sheet && table.aliases && table.aliases.length) {
+    for (var i = 0; i < table.aliases.length; i++) {
+      var legacy = ss.getSheetByName(table.aliases[i]);
+      if (legacy) {
+        legacy.setName(table.sheetTitle);
+        sheet = legacy;
+        break;
+      }
+    }
+  }
   if (!sheet) {
-    sheet = ss.insertSheet(sheetTitle);
+    sheet = ss.insertSheet(table.sheetTitle);
   }
   if (sheet.getLastRow() === 0) {
-    writeHeaders_(sheet, ['id', 'updatedAt', 'updatedBy']);
+    writeHeaders_(sheet, table.columns && table.columns.length ? table.columns : ['id', 'updatedAt', 'updatedBy']);
   }
   return sheet;
 }

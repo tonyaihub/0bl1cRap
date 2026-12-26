@@ -8,7 +8,7 @@ export interface AppsScriptTableInfo {
 }
 
 export const APPS_SCRIPT_TABLES: AppsScriptTableInfo[] = [
-  { key: 'users', sheetTitle: 'users', title: 'Користувачі', description: 'Облікові записи та ролі' },
+  { key: 'users', sheetTitle: 'Особовий склад', title: 'Особовий склад', description: 'Особовий склад підрозділу' },
   { key: 'maino', sheetTitle: 'maino', title: 'Майно', description: 'Обладнання та інвентар' },
   { key: 'vacation', sheetTitle: 'vacation', title: 'Відпустки', description: 'Періоди відпусток' },
   { key: 'work', sheetTitle: 'work', title: 'Графік робіт', description: 'Зміни та виконані роботи' },

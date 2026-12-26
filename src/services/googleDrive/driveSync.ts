@@ -25,6 +25,26 @@ export function projectSheetFor(sheet: SheetName): ProjectSheetKey | null {
   return SHEET_TO_PROJECT_SHEET[sheet] ?? null;
 }
 
+/** Колонки листа «Особовий склад» в нужном порядке. */
+export const EMPLOYEE_SHEET_COLUMNS = [
+  'id',
+  'ПІБ',
+  'Позивний',
+  'Звання',
+  'Посада',
+  'Телефон',
+  'Email',
+  'Відділ',
+  'Дата народження',
+  'Дата прийому до підрозділу',
+  'Примітки',
+] as const;
+
+export interface DriveSyncOptions {
+  /** Название подразделения по его id (для колонки «Відділ»). */
+  departmentLabel?: (departmentId: string) => string;
+}
+
 /** Возвращает адрес скрипта, если подключение настроено. */
 function driveUrl(settings: AppSettings): string | null {
   if (settings.projectSheets?.autoSync === false) return null;
@@ -33,11 +53,47 @@ function driveUrl(settings: AppSettings): string | null {
   return url;
 }
 
+/** id сотрудника для листа: N001, N002… из табельного номера (code). */
+export function employeeSheetId(record: Record<string, unknown>): string {
+  const code = String(record.code ?? '').trim();
+  const codeDigits = code.match(/\d+/);
+  if (codeDigits) return `N${codeDigits[0].padStart(3, '0')}`;
+  const recordId = String(record.id ?? '').trim();
+  const idDigits = recordId.match(/\d+/);
+  if (idDigits) return `N${idDigits[0].padStart(3, '0')}`;
+  return code || recordId;
+}
+
+/** Строка для листа «Особовий склад»: только нужные колонки и их порядок. */
+export function toEmployeeDriveRow(
+  record: Record<string, unknown>,
+  options?: DriveSyncOptions
+): Record<string, unknown> {
+  const departmentId = String(record.departmentId ?? '');
+  const departmentName =
+    departmentId && options?.departmentLabel ? options.departmentLabel(departmentId) : '';
+  return {
+    id: employeeSheetId(record),
+    'ПІБ': String(record.fullName ?? ''),
+    'Позивний': String(record.callsign ?? ''),
+    'Звання': String(record.rank ?? ''),
+    'Посада': String(record.roleTitle ?? ''),
+    'Телефон': String(record.phone ?? ''),
+    'Email': String(record.email ?? ''),
+    'Відділ': departmentName || departmentId,
+    'Дата народження': String(record.birthDate ?? ''),
+    'Дата прийому до підрозділу': String(record.hireDate ?? ''),
+    'Примітки': String(record.notes ?? ''),
+  };
+}
+
 /** Готовит строку для таблицы: убирает pinCode, добавляет вид записи для листа work. */
 export function toDriveRow(
   sheet: SheetName,
-  record: Record<string, unknown>
+  record: Record<string, unknown>,
+  options?: DriveSyncOptions
 ): Record<string, unknown> {
+  if (sheet === 'Employees') return toEmployeeDriveRow(record, options);
   const row: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(record)) {
     if (key === 'pinCode' || key === 'serverUpdatedAt') continue;
@@ -52,13 +108,14 @@ export function toDriveRow(
 export async function syncRecordToDrive(
   settings: AppSettings,
   sheet: SheetName,
-  record: Record<string, unknown>
+  record: Record<string, unknown>,
+  options?: DriveSyncOptions
 ): Promise<void> {
   const target = projectSheetFor(sheet);
   const url = target ? driveUrl(settings) : null;
   if (!target || !url) return;
   try {
-    await writeAppsScriptTable(url, target, [toDriveRow(sheet, record)]);
+    await writeAppsScriptTable(url, target, [toDriveRow(sheet, record, options)]);
   } catch (err) {
     console.warn(`[Drive] Не вдалося записати ${sheet}/${String(record.id)}:`, err);
   }
@@ -68,14 +125,15 @@ export async function syncRecordToDrive(
 export async function syncRecordsToDrive(
   settings: AppSettings,
   sheet: SheetName,
-  records: Array<Record<string, unknown>>
+  records: Array<Record<string, unknown>>,
+  options?: DriveSyncOptions
 ): Promise<void> {
   if (records.length === 0) return;
   const target = projectSheetFor(sheet);
   const url = target ? driveUrl(settings) : null;
   if (!target || !url) return;
   try {
-    await writeAppsScriptTable(url, target, records.map((rec) => toDriveRow(sheet, rec)));
+    await writeAppsScriptTable(url, target, records.map((rec) => toDriveRow(sheet, rec, options)));
   } catch (err) {
     console.warn(`[Drive] Не вдалося записати ${records.length} рядків ${sheet}:`, err);
   }
