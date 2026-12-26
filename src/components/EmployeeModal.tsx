@@ -1,18 +1,8 @@
 import React, { useMemo } from 'react';
 import { Cake, Mail, MapPin, Phone, Settings2, Shield, StickyNote, UserCheck } from 'lucide-react';
 import { useApp } from '../core/appContext';
-import { EmployeeStatus } from '../core/types';
 import { Avatar, Button, Modal, StatusTag } from '../core/ui';
 import { formatDateRu, todayIso } from '../core/utils';
-
-const STATUS_META: Record<EmployeeStatus, { label: string; tone: 'emerald' | 'amber' | 'rose' | 'sky' | 'slate' }> = {
-  active: { label: 'Активний', tone: 'emerald' },
-  vacation: { label: 'У відпустці', tone: 'sky' },
-  sick: { label: 'Лікарняний', tone: 'amber' },
-  business_trip: { label: 'Відрядження', tone: 'sky' },
-  inactive: { label: 'Неактивний', tone: 'slate' },
-  dismissed: { label: 'Звільнений', tone: 'rose' },
-};
 
 export function EmployeeModal() {
   const {
@@ -78,7 +68,6 @@ export function EmployeeModal() {
   if (!emp) return null;
 
   const isSelf = emp.id === session.employeeId;
-  const st = STATUS_META[emp.status] ?? STATUS_META.active;
   const currentLocationId = todayShift?.locationId || activeAssignment?.locationId || '';
   const todayActionLabel = todayShift?.shiftType ? getActionName(todayShift.shiftType) : '—';
 
@@ -107,16 +96,17 @@ export function EmployeeModal() {
               </div>
             )}
             <div className="text-sm text-slate-600 dark:text-slate-400">{emp.roleTitle || 'Співробітник'}</div>
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <StatusTag tone={st.tone}>{st.label}</StatusTag>
-              {systemRoleName && (
-                <StatusTag tone="indigo">
-                  <Shield className="mr-1 h-3 w-3 inline" />
-                  {systemRoleName}
-                </StatusTag>
-              )}
-              {isSelf && <StatusTag tone="slate">Це ви</StatusTag>}
-            </div>
+            {(systemRoleName || isSelf) && (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {systemRoleName && (
+                  <StatusTag tone="indigo">
+                    <Shield className="mr-1 h-3 w-3 inline" />
+                    {systemRoleName}
+                  </StatusTag>
+                )}
+                {isSelf && <StatusTag tone="slate">Це ви</StatusTag>}
+              </div>
+            )}
           </div>
         </div>
 

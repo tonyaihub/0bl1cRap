@@ -4,7 +4,6 @@ import { Locale } from '../../core/types';
 import { useApp } from '../../core/appContext';
 import { MODULE_REGISTRY, isModuleEnabled } from '../../core/moduleRegistry';
 import { Button, Card, Select } from '../../core/ui';
-import { GoogleDrivePanel } from '../../components/GoogleDrivePanel';
 
 export function SettingsView() {
   const { settings, updateSettings, toggleModule, toggleTheme, pushToast } = useApp();
@@ -65,9 +64,6 @@ export function SettingsView() {
           </Select>
         </Card>
       </div>
-
-      {/* Google Drive Integration */}
-      <GoogleDrivePanel />
 
       {/* Module Manager */}
       <Card className="p-5 space-y-4">

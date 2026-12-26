@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { Download, Plus, Search, Pencil, Trash2 } from 'lucide-react';
-import { Employee, EmployeeStatus } from '../../core/types';
+import { Download, MapPin, Plus, Search, Pencil, Trash2 } from 'lucide-react';
+import { Employee, EmployeeStatus, Shift } from '../../core/types';
 import { useApp } from '../../core/appContext';
 import { canAccessEmployeeByScope } from '../../core/permissions';
 import { exportToCsv } from '../../core/csv';
+import { getShiftDefinitions } from '../../core/shiftTypes';
 import { Avatar, Button, Card, ConfirmDialog, Drawer, Field, Input, Select, StatusTag, Textarea } from '../../core/ui';
-import { cn, formatDateRu, formatShortName, generatePinCode, nowIso, parseCsvIds, todayIso, uid } from '../../core/utils';
+import { ACTION_COLOR_STYLES, cn, formatDateRu, formatShortName, generatePinCode, nowIso, parseCsvIds, todayIso, uid } from '../../core/utils';
 
 export const EMP_STATUS_META: Record<EmployeeStatus, { label: string; tone: 'emerald' | 'sky' | 'rose' | 'amber' | 'slate' }> = {
   active: { label: 'Активний', tone: 'emerald' },
@@ -14,6 +15,14 @@ export const EMP_STATUS_META: Record<EmployeeStatus, { label: string; tone: 'eme
   business_trip: { label: 'Відрядження', tone: 'amber' },
   inactive: { label: 'Неактивний', tone: 'slate' },
   dismissed: { label: 'Звільнений', tone: 'slate' },
+};
+
+const STATUS_DOT_CLASSES: Record<'emerald' | 'sky' | 'rose' | 'amber' | 'slate', string> = {
+  emerald: 'bg-emerald-500',
+  sky: 'bg-sky-500',
+  rose: 'bg-rose-500',
+  amber: 'bg-amber-500',
+  slate: 'bg-slate-400 dark:bg-slate-500',
 };
 
 export function EmployeesView() {
@@ -26,8 +35,10 @@ export function EmployeesView() {
     batchDeleteRecords,
     pushToast,
     setProfileModalOpen,
+    getLocationName,
   } = useApp();
   const perm = can('Employees');
+  const today = todayIso();
   const allLocIds = useMemo(() => db.Locations.map((l) => l.id), [db.Locations]);
 
   const [search, setSearch] = useState('');
@@ -64,6 +75,114 @@ export function EmployeesView() {
   }, [db.Employees, session, perm.scope, allLocIds, statusFilter, locFilter, search]);
 
   const detailEmp = useMemo(() => db.Employees.find((e) => e.id === detailEmpId) ?? null, [db.Employees, detailEmpId]);
+
+  const shiftDefs = useMemo(() => getShiftDefinitions(db.Dictionaries), [db.Dictionaries]);
+
+  const rankOptions = useMemo(
+    () =>
+      db.Dictionaries.filter((d) => !d.isArchived && d.dictType === 'rank' && d.isActive).sort(
+        (a, b) => a.sortOrder - b.sortOrder
+      ),
+    [db.Dictionaries]
+  );
+
+  const roleTitleOptions = useMemo(
+    () =>
+      db.Dictionaries.filter((d) => !d.isArchived && d.dictType === 'roleTitle' && d.isActive).sort(
+        (a, b) => a.sortOrder - b.sortOrder
+      ),
+    [db.Dictionaries]
+  );
+
+  const getShiftMeta = (key: string) => {
+    const action = db.Actions.find((a) => !a.isArchived && (a.id === key || a.name === key));
+    if (action) {
+      return {
+        label: action.name,
+        cls: ACTION_COLOR_STYLES[action.color] ?? ACTION_COLOR_STYLES.slate,
+      };
+    }
+    const def = shiftDefs.find((d) => d.key === key);
+    if (def) {
+      return {
+        label: def.label,
+        cls: def.cls,
+      };
+    }
+    return {
+      label: key,
+      cls: ACTION_COLOR_STYLES.slate,
+    };
+  };
+
+  const resolveShiftLocationId = (employeeId: string, shift: Shift): string => {
+    if (shift.locationId) return shift.locationId;
+    const fromLog = db.DailyLogs.find(
+      (dl) => !dl.isArchived && dl.employeeId === employeeId && dl.date === shift.date && dl.locationId
+    )?.locationId;
+    if (fromLog) return fromLog;
+    if (shift.shiftType === 'vacation' || shift.shiftType === 'sick' || shift.shiftType === 'day_off') {
+      return '';
+    }
+    const assign = db.LocationAssignments.find(
+      (la) =>
+        !la.isArchived &&
+        la.employeeId === employeeId &&
+        la.status !== 'completed' &&
+        la.startDate <= shift.date &&
+        (!la.endDate || la.endDate >= shift.date)
+    );
+    return assign?.locationId ?? '';
+  };
+
+  const currentLocationMap = useMemo(() => {
+    const map = new Map<string, string>();
+    const activeLocIds = new Set(db.Locations.filter((l) => !l.isArchived).map((l) => l.id));
+
+    for (const emp of db.Employees) {
+      if (emp.isArchived) continue;
+      const todayShift = db.Shifts.find(
+        (s) => !s.isArchived && s.employeeId === emp.id && s.date === today
+      );
+      if (todayShift?.locationId && activeLocIds.has(todayShift.locationId)) {
+        map.set(emp.id, todayShift.locationId);
+        continue;
+      }
+
+      const todayLog = db.DailyLogs.find(
+        (dl) => !dl.isArchived && dl.employeeId === emp.id && dl.date === today && dl.locationId && activeLocIds.has(dl.locationId)
+      );
+      if (todayLog) {
+        map.set(emp.id, todayLog.locationId);
+        continue;
+      }
+
+      if (todayShift && (todayShift.shiftType === 'vacation' || todayShift.shiftType === 'sick' || todayShift.shiftType === 'day_off')) {
+        continue;
+      }
+
+      const assign = db.LocationAssignments.find(
+        (la) =>
+          !la.isArchived &&
+          la.employeeId === emp.id &&
+          la.status !== 'completed' &&
+          la.startDate <= today &&
+          (!la.endDate || la.endDate >= today) &&
+          activeLocIds.has(la.locationId)
+      );
+      if (assign) {
+        map.set(emp.id, assign.locationId);
+      }
+    }
+    return map;
+  }, [db.Employees, db.Locations, db.Shifts, db.DailyLogs, db.LocationAssignments, today]);
+
+  const detailEmpShifts = useMemo(() => {
+    if (!detailEmp) return [];
+    return db.Shifts.filter((s) => !s.isArchived && s.employeeId === detailEmp.id).sort((a, b) =>
+      b.date.localeCompare(a.date)
+    );
+  }, [db.Shifts, detailEmp]);
 
   const openCreate = () => {
     setEditing(null);
@@ -302,20 +421,23 @@ export function EmployeesView() {
                   </th>
                 )}
                 <th className="px-4 py-3 font-medium">Співробітник</th>
+                <th className="px-4 py-3 font-medium">Звання</th>
                 <th className="px-4 py-3 font-medium">Посада</th>
-                <th className="px-4 py-3 font-medium">Статус</th>
+                <th className="px-4 py-3 font-medium">Локація</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
               {visibleEmployees.length === 0 ? (
                 <tr>
-                  <td colSpan={perm.canEdit || perm.canArchive ? 4 : 3} className="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+                  <td colSpan={perm.canEdit || perm.canArchive ? 5 : 4} className="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
                     Співробітників не знайдено
                   </td>
                 </tr>
               ) : (
                 visibleEmployees.map((emp) => {
                   const st = EMP_STATUS_META[emp.status];
+                  const curLocId = currentLocationMap.get(emp.id) ?? '';
+                  const curLocName = curLocId ? getLocationName(curLocId) : '';
                   return (
                     <tr
                       key={emp.id}
@@ -341,22 +463,42 @@ export function EmployeesView() {
                       )}
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2.5">
-                          <Avatar name={emp.fullName} size="sm" />
+                          <div className="relative shrink-0">
+                            <Avatar name={emp.fullName} size="sm" />
+                            <span
+                              title={st.label}
+                              aria-label={st.label}
+                              className={cn(
+                                'absolute -top-0.5 -left-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-slate-900',
+                                STATUS_DOT_CLASSES[st.tone]
+                              )}
+                            />
+                          </div>
                           <div className="min-w-0">
                             <div className="font-semibold text-slate-900 dark:text-slate-100">{formatShortName(emp.fullName)}</div>
-                            {(emp.rank || emp.callsign) && (
+                            {emp.callsign && (
                               <div className="text-xs text-slate-500 dark:text-slate-400">
-                                {[emp.rank, emp.callsign].filter(Boolean).join(' · ')}
+                                {emp.callsign}
                               </div>
                             )}
                           </div>
                         </div>
                       </td>
                       <td className="px-4 py-3">
+                        <div className="text-xs text-slate-700 dark:text-slate-300">{emp.rank || '—'}</div>
+                      </td>
+                      <td className="px-4 py-3">
                         <div className="text-xs font-medium text-slate-800 dark:text-slate-200">{emp.roleTitle}</div>
                       </td>
                       <td className="px-4 py-3">
-                        <StatusTag tone={st.tone}>{st.label}</StatusTag>
+                        {curLocName && curLocName !== '—' ? (
+                          <div className="flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-300">
+                            <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                            <span className="truncate max-w-[200px]">{curLocName}</span>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-slate-400">—</span>
+                        )}
                       </td>
                     </tr>
                   );
@@ -376,11 +518,6 @@ export function EmployeesView() {
           detailEmp
             ? [detailEmp.rank, detailEmp.callsign, detailEmp.roleTitle].filter(Boolean).join(' · ')
             : ''
-        }
-        headerRight={
-          detailEmp ? (
-            <StatusTag tone={EMP_STATUS_META[detailEmp.status].tone}>{EMP_STATUS_META[detailEmp.status].label}</StatusTag>
-          ) : null
         }
         footer={
           detailEmp && (perm.canEdit || perm.canArchive) ? (
@@ -477,7 +614,7 @@ export function EmployeesView() {
                         setProfileModalOpen(true);
                       }}
                     >
-                      Змінити email та пароль
+                      Профіль акаунта
                     </Button>
                   </div>
                 )}
@@ -486,16 +623,61 @@ export function EmployeesView() {
 
             {detailTab === 'shifts' && (
               <div className="space-y-2">
-                {db.Shifts.filter((s) => !s.isArchived && s.employeeId === detailEmp.id)
-                  .sort((a, b) => b.date.localeCompare(a.date))
-                  .slice(0, 14)
-                  .map((s) => (
-                    <div key={s.id} className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-slate-800 px-3.5 py-2 text-xs">
-                      <span className="tabular-nums font-medium text-slate-900 dark:text-slate-100">{formatDateRu(s.date)}</span>
-                      <span className="text-slate-500 dark:text-slate-400">{s.shiftType}</span>
-                      <span className="tabular-nums text-slate-700 dark:text-slate-300">План {s.plannedHours} год / Факт {s.actualHours} год</span>
-                    </div>
-                  ))}
+                {detailEmpShifts.length === 0 ? (
+                  <p className="text-sm text-slate-500 dark:text-slate-400">
+                    Записів зайнятості у графіку ще немає
+                  </p>
+                ) : (
+                  detailEmpShifts.map((s) => {
+                    const meta = getShiftMeta(s.shiftType);
+                    const locId = resolveShiftLocationId(detailEmp.id, s);
+                    const locName = locId ? getLocationName(locId) : '';
+                    const isToday = s.date === today;
+                    return (
+                      <div
+                        key={s.id}
+                        className={cn(
+                          'rounded-lg border px-3.5 py-2.5 text-xs space-y-1.5',
+                          isToday
+                            ? 'border-emerald-500/40 bg-emerald-500/[0.06]'
+                            : 'border-slate-200 dark:border-slate-800'
+                        )}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="tabular-nums font-semibold text-slate-900 dark:text-slate-100">
+                              {formatDateRu(s.date)}
+                            </span>
+                            {isToday && (
+                              <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                                Сьогодні
+                              </span>
+                            )}
+                          </div>
+                          <span
+                            className={cn(
+                              'inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium',
+                              meta.cls
+                            )}
+                          >
+                            {meta.label}
+                          </span>
+                        </div>
+                        {locName && locName !== '—' && (
+                          <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                            <MapPin className="h-3 w-3 shrink-0" />
+                            <span className="truncate">{locName}</span>
+                          </div>
+                        )}
+                        {s.note && (
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-pre-wrap">
+                            {s.note}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
               </div>
             )}
 
@@ -533,7 +715,17 @@ export function EmployeesView() {
               </Field>
             </div>
             <Field label="Звання">
-              <Input value={form.rank ?? ''} onChange={(e) => setForm({ ...form, rank: e.target.value })} placeholder="напр. солдат, сержант..." />
+              <Input
+                value={form.rank ?? ''}
+                onChange={(e) => setForm({ ...form, rank: e.target.value })}
+                list="emp-ranks-list"
+                placeholder="напр. солдат, сержант..."
+              />
+              <datalist id="emp-ranks-list">
+                {rankOptions.map((r) => (
+                  <option key={r.id} value={r.label} />
+                ))}
+              </datalist>
             </Field>
             <Field label="Позивний">
               <Input value={form.callsign ?? ''} onChange={(e) => setForm({ ...form, callsign: e.target.value })} />
@@ -548,16 +740,17 @@ export function EmployeesView() {
               <Input type="date" value={form.birthDate ?? ''} onChange={(e) => setForm({ ...form, birthDate: e.target.value })} />
             </Field>
             <Field label="Посада" required>
-              <Input value={form.roleTitle ?? ''} onChange={(e) => setForm({ ...form, roleTitle: e.target.value })} required />
-            </Field>
-            <Field label="Статус">
-              <Select value={form.status ?? 'active'} onChange={(e) => setForm({ ...form, status: e.target.value as EmployeeStatus })}>
-                {Object.entries(EMP_STATUS_META).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v.label}
-                  </option>
+              <Input
+                value={form.roleTitle ?? ''}
+                onChange={(e) => setForm({ ...form, roleTitle: e.target.value })}
+                list="emp-role-titles-list"
+                required
+              />
+              <datalist id="emp-role-titles-list">
+                {roleTitleOptions.map((r) => (
+                  <option key={r.id} value={r.label} />
                 ))}
-              </Select>
+              </datalist>
             </Field>
             <div className="sm:col-span-2">
               <Field label="Примітки">

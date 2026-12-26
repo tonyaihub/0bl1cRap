@@ -44,6 +44,7 @@ export const shiftSchema = z.object({
 export const assetSchema = z.object({
   ...baseFields,
   employeeId: z.string(),
+  locationId: z.string().optional(),
   assetName: z.string().min(2, 'Вкажіть назву'),
   category: z.string().min(1),
   serialNumber: z.string(),
@@ -66,7 +67,7 @@ export const vacationSchema = z.object({
 
 export const dictionarySchema = z.object({
   ...baseFields,
-  dictType: z.enum(['department', 'roleTitle', 'tag', 'assetCategory', 'vacationType', 'actionCategory', 'shiftType']),
+  dictType: z.enum(['department', 'roleTitle', 'rank', 'assetCategory', 'vacationType', 'actionCategory', 'shiftType', 'locationType']),
   key: z.string().min(1),
   label: z.string().min(1),
   color: z.string(),
@@ -82,7 +83,7 @@ export const auditLogSchema = z.object({
   actorEmail: z.string().min(1),
   entityType: z.string().min(1),
   entityId: z.string().min(1),
-  action: z.enum(['create', 'update', 'archive', 'restore', 'batch_update', 'conflict_resolved', 'sync']),
+  action: z.enum(['create', 'update', 'archive', 'restore', 'delete', 'batch_update', 'conflict_resolved', 'sync']),
   beforeJson: z.string(),
   afterJson: z.string(),
 });
@@ -101,7 +102,7 @@ export const locationSchema = z.object({
   ...baseFields,
   code: z.string().optional(),
   name: z.string().min(2, 'Вкажіть назву локації'),
-  type: z.enum(['workshop', 'warehouse', 'office', 'field', 'remote']),
+  type: z.string().min(1, "Оберіть тип об'єкта").max(128),
   status: z.enum(['active', 'in_development', 'inactive']),
   address: z.string(),
   description: z.string(),
@@ -192,7 +193,7 @@ export const SHEET_SCHEMAS: Record<SheetName, z.ZodTypeAny> = {
 export const SHEET_COLUMNS: Record<SheetName, string[]> = {
   Employees: ['id', 'code', 'fullName', 'rank', 'callsign', 'birthDate', 'email', 'phone', 'departmentId', 'roleTitle', 'managerId', 'status', 'hireDate', 'tags', 'notes', 'allowedLocationIds', 'pinCode', 'version', 'updatedAt', 'updatedBy', 'isArchived'],
   Shifts: ['id', 'employeeId', 'date', 'shiftType', 'plannedHours', 'actualHours', 'status', 'locationId', 'note', 'version', 'updatedAt', 'updatedBy', 'isArchived'],
-  Assets: ['id', 'employeeId', 'assetName', 'category', 'serialNumber', 'assignedAt', 'returnedAt', 'condition', 'status', 'version', 'updatedAt', 'updatedBy', 'isArchived'],
+  Assets: ['id', 'employeeId', 'locationId', 'assetName', 'category', 'serialNumber', 'assignedAt', 'returnedAt', 'condition', 'status', 'version', 'updatedAt', 'updatedBy', 'isArchived'],
   Vacations: ['id', 'employeeId', 'vacationType', 'startDate', 'endDate', 'daysCount', 'status', 'note', 'version', 'updatedAt', 'updatedBy', 'isArchived'],
   Dictionaries: ['id', 'dictType', 'key', 'label', 'color', 'sortOrder', 'isActive', 'unit', 'version', 'updatedAt', 'updatedBy', 'isArchived'],
   AuditLog: ['id', 'timestamp', 'actorEmail', 'entityType', 'entityId', 'action', 'beforeJson', 'afterJson'],

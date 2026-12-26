@@ -81,6 +81,7 @@ export type AssetCondition = 'new' | 'good' | 'fair' | 'damaged';
 
 export interface Asset extends BaseEntity {
   employeeId: string;
+  locationId?: string;
   assetName: string;
   category: string;
   serialNumber: string;
@@ -103,7 +104,7 @@ export interface Vacation extends BaseEntity {
   note: string;
 }
 
-export type DictType = 'department' | 'roleTitle' | 'tag' | 'assetCategory' | 'vacationType' | 'actionCategory' | 'shiftType';
+export type DictType = 'department' | 'roleTitle' | 'rank' | 'assetCategory' | 'vacationType' | 'actionCategory' | 'shiftType' | 'locationType';
 export type AssetUnit = 'pcs' | 'l' | 'kg' | 'm';
 
 export interface DictionaryItem extends BaseEntity {
@@ -138,7 +139,8 @@ export interface UserRole extends BaseEntity {
 }
 
 export type LocationStatus = 'active' | 'in_development' | 'inactive';
-export type LocationType = 'workshop' | 'warehouse' | 'office' | 'field' | 'remote';
+export type DefaultLocationType = 'workshop' | 'warehouse' | 'office' | 'field' | 'remote';
+export type LocationType = string;
 
 export interface LocationItem extends BaseEntity {
   code: string;

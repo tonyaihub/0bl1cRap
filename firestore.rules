@@ -1,0 +1,403 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Global Primitives ----------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == 'tonyaihub@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isActiveMember() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/members/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/members/$(request.auth.uid)).data.isActive == true;
+    }
+
+    function memberEmployeeId() {
+      return get(/databases/$(database)/documents/members/$(request.auth.uid)).data.employeeId;
+    }
+
+    function hasValidBaseFields(data) {
+      return data.id is string && isValidId(data.id)
+        && data.version is number && data.version >= 1
+        && data.updatedAt is string && data.updatedAt.size() >= 1 && data.updatedAt.size() <= 64
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 200
+        && data.isArchived is bool
+        && data.serverUpdatedAt == request.time;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalNumber(data, key, minVal, maxVal) {
+      return !(key in data) || (data[key] is number && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    // ---------- Entity Validation Blueprints ----------
+    function isValidAdminEntry(data, docId) {
+      return data.keys().hasAll(['uid', 'email', 'serverUpdatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'serverUpdatedAt'])
+        && data.uid == docId && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.serverUpdatedAt == request.time;
+    }
+
+    function isValidMemberEntry(data, docId) {
+      return data.keys().hasAll(['uid', 'email', 'employeeId', 'isActive', 'serverUpdatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'employeeId', 'isActive', 'serverUpdatedAt'])
+        && data.uid == docId && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.employeeId is string && isValidId(data.employeeId)
+        && data.isActive is bool
+        && data.serverUpdatedAt == request.time;
+    }
+
+    function isValidEmployee(data, docId) {
+      return hasValidBaseFields(data)
+        && data.id == docId
+        && data.keys().hasAll(['id', 'fullName', 'email', 'phone', 'departmentId', 'roleTitle', 'managerId', 'status', 'hireDate', 'tags', 'notes', 'allowedLocationIds', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt'])
+        && data.keys().hasOnly(['id', 'code', 'fullName', 'rank', 'callsign', 'birthDate', 'email', 'phone', 'departmentId', 'roleTitle', 'managerId', 'status', 'hireDate', 'tags', 'notes', 'allowedLocationIds', 'pinCode', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt'])
+        && isOptionalString(data, 'code', 64)
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 200
+        && isOptionalString(data, 'rank', 120)
+        && isOptionalString(data, 'callsign', 120)
+        && isOptionalString(data, 'birthDate', 32)
+        && data.email is string && data.email.size() <= 200
+        && data.phone is string && data.phone.size() <= 64
+        && data.departmentId is string && data.departmentId.size() <= 128
+        && data.roleTitle is string && data.roleTitle.size() >= 1 && data.roleTitle.size() <= 200
+        && data.managerId is string && data.managerId.size() <= 128
+        && data.status in ['active', 'vacation', 'sick', 'business_trip', 'inactive', 'dismissed']
+        && data.hireDate is string && data.hireDate.size() <= 32
+        && data.tags is string && data.tags.size() <= 500
+        && data.notes is string && data.notes.size() <= 2000
+        && data.allowedLocationIds is string && data.allowedLocationIds.size() <= 2000
+        && isOptionalString(data, 'pinCode', 32);
+    }
+
+    function isValidUserRole(data, docId) {
+      return hasValidBaseFields(data)
+        && data.id == docId
+        && data.keys().hasAll(['id', 'employeeId', 'email', 'systemRole', 'allowedModules', 'allowedLocationIds', 'isActive', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt'])
+        && data.keys().hasOnly(['id', 'employeeId', 'email', 'systemRole', 'allowedModules', 'allowedLocationIds', 'isActive', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt'])
+        && data.employeeId is string && isValidId(data.employeeId)
+        && data.email is string && data.email.size() >= 1 && data.email.size() <= 200
+        && data.systemRole is string && data.systemRole.size() >= 1 && data.systemRole.size() <= 64
+        && data.allowedModules is string && data.allowedModules.size() <= 1000
+        && data.allowedLocationIds is string && data.allowedLocationIds.size() <= 2000
+        && data.isActive is bool;
+    }
+
+    function isValidShift(data, docId) {
+      return hasValidBaseFields(data)
+        && data.id == docId
+        && data.keys().hasAll(['id', 'employeeId', 'date', 'shiftType', 'plannedHours', 'actualHours', 'status', 'note', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt'])
+        && data.keys().hasOnly(['id', 'employeeId', 'date', 'shiftType', 'plannedHours', 'actualHours', 'status', 'locationId', 'note', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt'])
+        && data.employeeId is string && isValidId(data.employeeId)
+        && data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.shiftType is string && data.shiftType.size() >= 1 && data.shiftType.size() <= 128
+        && data.plannedHours is number && data.plannedHours >= 0 && data.plannedHours <= 24
+        && data.actualHours is number && data.actualHours >= 0 && data.actualHours <= 24
+        && data.status in ['planned', 'confirmed', 'completed', 'cancelled']
+        && isOptionalString(data, 'locationId', 128)
+        && data.note is string && data.note.size() <= 2000;
+    }
+
+    function isValidAsset(data, docId) {
+      return hasValidBaseFields(data)
+        && data.id == docId
+        && data.keys().hasAll(['id', 'employeeId', 'assetName', 'category', 'serialNumber', 'assignedAt', 'returnedAt', 'condition', 'status', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt'])
+        && data.keys().hasOnly(['id', 'employeeId', 'locationId', 'assetName', 'category', 'serialNumber', 'assignedAt', 'returnedAt', 'condition', 'status', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt'])
+        && data.employeeId is string && data.employeeId.size() <= 128
+        && isOptionalString(data, 'locationId', 128)
+        && data.assetName is string && data.assetName.size() >= 1 && data.assetName.size() <= 200
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 120
+        && data.serialNumber is string && data.serialNumber.size() <= 120
+        && data.assignedAt is string && data.assignedAt.size() <= 32
+        && data.returnedAt is string && data.returnedAt.size() <= 32
+        && data.condition in ['new', 'good', 'fair', 'damaged']
+        && data.status in ['assigned', 'returned', 'maintenance', 'lost'];
+    }
+
+    function isValidVacation(data, docId) {
+      return hasValidBaseFields(data)
+        && data.id == docId
+        && data.keys().hasAll(['id', 'employeeId', 'vacationType', 'startDate', 'endDate', 'daysCount', 'status', 'note', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt'])
+        && data.keys().hasOnly(['id', 'employeeId', 'vacationType', 'startDate', 'endDate', 'daysCount', 'status', 'note', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt'])
+        && data.employeeId is string && isValidId(data.employeeId)
+        && data.vacationType in ['annual', 'unpaid', 'study', 'additional', 'other']
+        && data.startDate is string && data.startDate.size() == 10 && data.startDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.endDate is string && data.endDate.size() == 10 && data.endDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.daysCount is number && data.daysCount >= 1 && data.daysCount <= 366
+        && data.status in ['planned', 'approved', 'active', 'completed', 'cancelled']
+        && data.note is string && data.note.size() <= 2000;
+    }
+
+    function isValidLocation(data, docId) {
+      return hasValidBaseFields(data)
+        && data.id == docId
+        && data.keys().hasAll(['id', 'name', 'type', 'status', 'address', 'description', 'managerId', 'allowedActionIds', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt'])
+        && data.keys().hasOnly(['id', 'code', 'name', 'type', 'status', 'address', 'description', 'managerId', 'allowedActionIds', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt'])
+        && isOptionalString(data, 'code', 64)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 200
+        && data.type is string && data.type.size() >= 1 && data.type.size() <= 128
+        && data.status in ['active', 'in_development', 'inactive']
+        && data.address is string && data.address.size() <= 500
+        && data.description is string && data.description.size() <= 2000
+        && data.managerId is string && data.managerId.size() <= 128
+        && data.allowedActionIds is string && data.allowedActionIds.size() <= 2000;
+    }
+
+    function isValidLocationAssignment(data, docId) {
+      return hasValidBaseFields(data)
+        && data.id == docId
+        && data.keys().hasAll(['id', 'locationId', 'employeeId', 'roleOrAction', 'startDate', 'endDate', 'status', 'note', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt'])
+        && data.keys().hasOnly(['id', 'locationId', 'employeeId', 'roleOrAction', 'startDate', 'endDate', 'status', 'note', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt'])
+        && data.locationId is string && isValidId(data.locationId)
+        && data.employeeId is string && isValidId(data.employeeId)
+        && data.roleOrAction is string && data.roleOrAction.size() <= 200
+        && data.startDate is string && data.startDate.size() == 10 && data.startDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.endDate is string && data.endDate.size() <= 32
+        && data.status in ['active', 'planned', 'completed']
+        && data.note is string && data.note.size() <= 2000;
+    }
+
+    function isValidAction(data, docId) {
+      return hasValidBaseFields(data)
+        && data.id == docId
+        && data.keys().hasAll(['id', 'name', 'category', 'color', 'requiresComment', 'isActive', 'notes', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt'])
+        && data.keys().hasOnly(['id', 'code', 'name', 'category', 'color', 'requiresComment', 'isActive', 'notes', 'defaultHours', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt'])
+        && isOptionalString(data, 'code', 64)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 200
+        && data.category is string && data.category.size() <= 120
+        && data.color is string && data.color.size() <= 32
+        && data.requiresComment is bool
+        && data.isActive is bool
+        && data.notes is string && data.notes.size() <= 2000
+        && isOptionalNumber(data, 'defaultHours', 0, 24);
+    }
+
+    function isValidDailyLog(data, docId) {
+      return hasValidBaseFields(data)
+        && data.id == docId
+        && data.keys().hasAll(['id', 'date', 'employeeId', 'locationId', 'actionId', 'startTime', 'endTime', 'hours', 'status', 'comment', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt'])
+        && data.keys().hasOnly(['id', 'date', 'employeeId', 'locationId', 'actionId', 'startTime', 'endTime', 'hours', 'status', 'comment', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt'])
+        && data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.employeeId is string && isValidId(data.employeeId)
+        && data.locationId is string && isValidId(data.locationId)
+        && data.actionId is string && isValidId(data.actionId)
+        && data.startTime is string && data.startTime.size() <= 16
+        && data.endTime is string && data.endTime.size() <= 16
+        && data.hours is number && data.hours >= 0 && data.hours <= 24
+        && data.status in ['in_progress', 'completed']
+        && data.comment is string && data.comment.size() <= 2000;
+    }
+
+    function isValidDictionary(data, docId) {
+      return hasValidBaseFields(data)
+        && data.id == docId
+        && data.keys().hasAll(['id', 'dictType', 'key', 'label', 'color', 'sortOrder', 'isActive', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt'])
+        && data.keys().hasOnly(['id', 'dictType', 'key', 'label', 'color', 'sortOrder', 'isActive', 'defaultHours', 'unit', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt'])
+        && data.dictType in ['department', 'roleTitle', 'rank', 'assetCategory', 'vacationType', 'actionCategory', 'shiftType', 'locationType']
+        && data.key is string && data.key.size() >= 1 && data.key.size() <= 128
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 200
+        && data.color is string && data.color.size() <= 32
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000
+        && data.isActive is bool
+        && isOptionalNumber(data, 'defaultHours', 0, 24)
+        && (!('unit' in data) || data.unit in ['pcs', 'l', 'kg', 'm']);
+    }
+
+    function isValidRolePermission(data, docId) {
+      return hasValidBaseFields(data)
+        && data.id == docId
+        && data.keys().hasAll(['id', 'roleKey', 'roleName', 'moduleKey', 'scope', 'canView', 'canCreate', 'canEdit', 'canArchive', 'canExport', 'canManage', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt'])
+        && data.keys().hasOnly(['id', 'roleKey', 'roleName', 'moduleKey', 'scope', 'canView', 'canCreate', 'canEdit', 'canArchive', 'canExport', 'canManage', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt'])
+        && data.roleKey is string && data.roleKey.size() >= 1 && data.roleKey.size() <= 64
+        && data.roleName is string && data.roleName.size() >= 1 && data.roleName.size() <= 120
+        && data.moduleKey in ['Dashboard', 'Employees', 'DailyLogs', 'Shifts', 'Locations', 'LocationAssignments', 'Actions', 'Assets', 'Vacations', 'Dictionaries', 'AuditLog', 'UsersRoles', 'RolePermissions', 'AdminPanel']
+        && data.scope in ['own', 'location', 'all']
+        && data.canView is bool
+        && data.canCreate is bool
+        && data.canEdit is bool
+        && data.canArchive is bool
+        && data.canExport is bool
+        && data.canManage is bool;
+    }
+
+    function isValidAuditLog(data, docId) {
+      return data.keys().hasAll(['id', 'timestamp', 'actorEmail', 'entityType', 'entityId', 'action', 'beforeJson', 'afterJson', 'serverUpdatedAt'])
+        && data.keys().hasOnly(['id', 'timestamp', 'actorEmail', 'entityType', 'entityId', 'action', 'beforeJson', 'afterJson', 'serverUpdatedAt'])
+        && data.id == docId && isValidId(data.id)
+        && data.timestamp is string && data.timestamp.size() >= 1 && data.timestamp.size() <= 64
+        && data.actorEmail is string && data.actorEmail.size() >= 1 && data.actorEmail.size() <= 200
+        && data.entityType is string && data.entityType.size() >= 1 && data.entityType.size() <= 64
+        && data.entityId is string && data.entityId.size() >= 1 && data.entityId.size() <= 128
+        && data.action in ['create', 'update', 'archive', 'restore', 'delete', 'batch_update', 'conflict_resolved', 'sync']
+        && data.beforeJson is string && data.beforeJson.size() <= 16000
+        && data.afterJson is string && data.afterJson.size() <= 16000
+        && data.serverUpdatedAt == request.time;
+    }
+
+    // ---------- Collection Rules ----------
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(uid) && isValidAdminEntry(incoming(), uid);
+      allow delete: if isAdmin() && isValidId(uid) && request.auth.uid != uid;
+    }
+
+    match /members/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(uid) && isValidMemberEntry(incoming(), uid);
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    match /Employees/{employeeId} {
+      allow get: if isSignedIn() && isValidId(employeeId) && (isAdmin() || existing().email == request.auth.token.email);
+      allow list: if isAdmin() || (isSignedIn() && resource.data.email == request.auth.token.email);
+      allow create: if isAdmin() && isValidId(employeeId) && isValidEmployee(incoming(), employeeId);
+      allow update: if isAdmin() && isValidId(employeeId) && isValidEmployee(incoming(), employeeId)
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly(['code', 'fullName', 'rank', 'callsign', 'birthDate', 'email', 'phone', 'departmentId', 'roleTitle', 'managerId', 'status', 'hireDate', 'tags', 'notes', 'allowedLocationIds', 'pinCode', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt']);
+      allow delete: if isAdmin() && isValidId(employeeId);
+    }
+
+    match /UsersRoles/{roleId} {
+      allow get: if isSignedIn() && isValidId(roleId) && (isAdmin() || existing().email == request.auth.token.email);
+      allow list: if isAdmin() || (isSignedIn() && resource.data.email == request.auth.token.email);
+      allow create: if isAdmin() && isValidId(roleId) && isValidUserRole(incoming(), roleId);
+      allow update: if isAdmin() && isValidId(roleId) && isValidUserRole(incoming(), roleId)
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly(['employeeId', 'email', 'systemRole', 'allowedModules', 'allowedLocationIds', 'isActive', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt']);
+      allow delete: if isAdmin() && isValidId(roleId);
+    }
+
+    match /Shifts/{shiftId} {
+      allow get: if isSignedIn() && isValidId(shiftId) && (isAdmin() || (isActiveMember() && existing().employeeId == memberEmployeeId()));
+      allow list: if isAdmin() || (isActiveMember() && resource.data.employeeId == memberEmployeeId());
+      allow create: if isSignedIn() && isValidId(shiftId) && isValidShift(incoming(), shiftId)
+        && (isAdmin() || (isActiveMember() && incoming().employeeId == memberEmployeeId()));
+      allow update: if isSignedIn() && isValidId(shiftId) && isValidShift(incoming(), shiftId)
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly(['employeeId', 'date', 'shiftType', 'plannedHours', 'actualHours', 'status', 'locationId', 'note', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt'])
+        && (isAdmin() || (isActiveMember() && existing().employeeId == memberEmployeeId() && incoming().employeeId == existing().employeeId));
+      allow delete: if isAdmin() && isValidId(shiftId);
+    }
+
+    match /Assets/{assetId} {
+      allow get: if isSignedIn() && isValidId(assetId) && (isAdmin() || (isActiveMember() && existing().employeeId == memberEmployeeId()));
+      allow list: if isAdmin() || (isActiveMember() && resource.data.employeeId == memberEmployeeId());
+      allow create: if isAdmin() && isValidId(assetId) && isValidAsset(incoming(), assetId);
+      allow update: if isAdmin() && isValidId(assetId) && isValidAsset(incoming(), assetId)
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly(['employeeId', 'locationId', 'assetName', 'category', 'serialNumber', 'assignedAt', 'returnedAt', 'condition', 'status', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt']);
+      allow delete: if isAdmin() && isValidId(assetId);
+    }
+
+    match /Vacations/{vacationId} {
+      allow get: if isSignedIn() && isValidId(vacationId) && (isAdmin() || (isActiveMember() && existing().employeeId == memberEmployeeId()));
+      allow list: if isAdmin() || (isActiveMember() && resource.data.employeeId == memberEmployeeId());
+      allow create: if isSignedIn() && isValidId(vacationId) && isValidVacation(incoming(), vacationId)
+        && (isAdmin() || (isActiveMember() && incoming().employeeId == memberEmployeeId() && incoming().status == 'planned'));
+      allow update: if isAdmin() && isValidId(vacationId) && isValidVacation(incoming(), vacationId)
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly(['employeeId', 'vacationType', 'startDate', 'endDate', 'daysCount', 'status', 'note', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt']);
+      allow delete: if isAdmin() && isValidId(vacationId);
+    }
+
+    match /Locations/{locationId} {
+      allow get: if isSignedIn() && isValidId(locationId) && (isAdmin() || (isActiveMember() && existing().isArchived == false));
+      allow list: if isAdmin() || (isActiveMember() && resource.data.isArchived == false);
+      allow create: if isAdmin() && isValidId(locationId) && isValidLocation(incoming(), locationId);
+      allow update: if isAdmin() && isValidId(locationId) && isValidLocation(incoming(), locationId)
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly(['code', 'name', 'type', 'status', 'address', 'description', 'managerId', 'allowedActionIds', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt']);
+      allow delete: if isAdmin() && isValidId(locationId);
+    }
+
+    match /LocationAssignments/{assignmentId} {
+      allow get: if isSignedIn() && isValidId(assignmentId) && (isAdmin() || (isActiveMember() && existing().employeeId == memberEmployeeId()));
+      allow list: if isAdmin() || (isActiveMember() && resource.data.employeeId == memberEmployeeId());
+      allow create: if isAdmin() && isValidId(assignmentId) && isValidLocationAssignment(incoming(), assignmentId);
+      allow update: if isAdmin() && isValidId(assignmentId) && isValidLocationAssignment(incoming(), assignmentId)
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly(['locationId', 'employeeId', 'roleOrAction', 'startDate', 'endDate', 'status', 'note', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt']);
+      allow delete: if isAdmin() && isValidId(assignmentId);
+    }
+
+    match /Actions/{actionId} {
+      allow get: if isSignedIn() && isValidId(actionId) && (isAdmin() || (isActiveMember() && existing().isArchived == false));
+      allow list: if isAdmin() || (isActiveMember() && resource.data.isArchived == false);
+      allow create: if isAdmin() && isValidId(actionId) && isValidAction(incoming(), actionId);
+      allow update: if isAdmin() && isValidId(actionId) && isValidAction(incoming(), actionId)
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly(['code', 'name', 'category', 'color', 'requiresComment', 'isActive', 'notes', 'defaultHours', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt']);
+      allow delete: if isAdmin() && isValidId(actionId);
+    }
+
+    match /DailyLogs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId) && (isAdmin() || (isActiveMember() && existing().employeeId == memberEmployeeId()));
+      allow list: if isAdmin() || (isActiveMember() && resource.data.employeeId == memberEmployeeId());
+      allow create: if isSignedIn() && isValidId(logId) && isValidDailyLog(incoming(), logId)
+        && (isAdmin() || (isActiveMember() && incoming().employeeId == memberEmployeeId()));
+      allow update: if isSignedIn() && isValidId(logId) && isValidDailyLog(incoming(), logId)
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'employeeId', 'locationId', 'actionId', 'startTime', 'endTime', 'hours', 'status', 'comment', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt'])
+        && (isAdmin() || (isActiveMember() && existing().employeeId == memberEmployeeId() && incoming().employeeId == existing().employeeId));
+      allow delete: if isAdmin() && isValidId(logId);
+    }
+
+    match /Dictionaries/{dictId} {
+      allow get: if isSignedIn() && isValidId(dictId) && (isAdmin() || (isActiveMember() && existing().isArchived == false));
+      allow list: if isAdmin() || (isActiveMember() && resource.data.isArchived == false);
+      allow create: if isAdmin() && isValidId(dictId) && isValidDictionary(incoming(), dictId);
+      allow update: if isAdmin() && isValidId(dictId) && isValidDictionary(incoming(), dictId)
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly(['dictType', 'key', 'label', 'color', 'sortOrder', 'isActive', 'defaultHours', 'unit', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt']);
+      allow delete: if isAdmin() && isValidId(dictId);
+    }
+
+    match /RolePermissions/{permId} {
+      allow get: if isSignedIn() && isValidId(permId) && (isAdmin() || (isActiveMember() && existing().isArchived == false));
+      allow list: if isAdmin() || (isActiveMember() && resource.data.isArchived == false);
+      allow create: if isAdmin() && isValidId(permId) && isValidRolePermission(incoming(), permId);
+      allow update: if isAdmin() && isValidId(permId) && isValidRolePermission(incoming(), permId)
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly(['roleKey', 'roleName', 'moduleKey', 'scope', 'canView', 'canCreate', 'canEdit', 'canArchive', 'canExport', 'canManage', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt']);
+      allow delete: if isAdmin() && isValidId(permId);
+    }
+
+    match /AuditLog/{auditId} {
+      allow get, list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(auditId) && isValidAuditLog(incoming(), auditId)
+        && (isAdmin() || (isActiveMember() && incoming().actorEmail == request.auth.token.email));
+      allow update, delete: if false;
+    }
+  }
+}

@@ -79,7 +79,7 @@ function shiftAnchor(anchorIso: string, scale: TimelineScale, dir: -1 | 1): stri
 }
 
 export function ShiftsView() {
-  const { db, session, can, upsertRecord, deleteRecord, pushToast, getEmployeeName, getLocationName, openEmployeeModal } = useApp();
+  const { db, session, can, upsertRecord, batchUpsertRecords, deleteRecord, pushToast, getEmployeeName, getLocationName, openEmployeeModal } = useApp();
   const perm = can('Shifts');
   const today = todayIso();
   const allLocIds = useMemo(() => db.Locations.map((l) => l.id), [db.Locations]);
@@ -88,6 +88,7 @@ export function ShiftsView() {
   const [anchorDate, setAnchorDate] = useState<string>(today);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Partial<Shift> | null>(null);
+  const [endDate, setEndDate] = useState<string>('');
   const [deleteTarget, setDeleteTarget] = useState<Shift | null>(null);
   const [scrollToTodayNonce, setScrollToTodayNonce] = useState(0);
 
@@ -297,41 +298,96 @@ export function ShiftsView() {
             note: '',
           }
     );
+    setEndDate('');
     setModalOpen(true);
   };
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editing?.employeeId || !editing?.date) return;
-    const existing = editing.id ? db.Shifts.find((s) => s.id === editing.id) : null;
-    const record: Shift = existing
-      ? {
-          ...existing,
-          shiftType: editing.shiftType ?? 'day',
-          plannedHours: Number(editing.plannedHours ?? 0),
-          actualHours: Number(editing.actualHours ?? 0),
-          status: editing.status ?? 'planned',
-          locationId: editing.locationId ?? '',
-          note: editing.note ?? '',
-        }
-      : {
-          id: uid('sh'),
-          employeeId: editing.employeeId,
-          date: editing.date,
-          shiftType: editing.shiftType ?? 'day',
-          plannedHours: Number(editing.plannedHours ?? 8),
-          actualHours: Number(editing.actualHours ?? 0),
-          status: editing.status ?? 'planned',
-          locationId: editing.locationId ?? '',
-          note: editing.note ?? '',
-          version: 1,
-          updatedAt: nowIso(),
-          updatedBy: session.email,
-          isArchived: false,
-        };
-    const res = upsertRecord('Shifts', record);
+    if (endDate && endDate < editing.date) {
+      pushToast('error', 'Дата закінчення не може бути раніше дати початку');
+      return;
+    }
+
+    const targetEnd = endDate && endDate >= editing.date ? endDate : editing.date;
+    if (targetEnd === editing.date) {
+      const existing = editing.id ? db.Shifts.find((s) => s.id === editing.id) : null;
+      const record: Shift = existing
+        ? {
+            ...existing,
+            employeeId: editing.employeeId,
+            date: editing.date,
+            shiftType: editing.shiftType ?? 'day',
+            plannedHours: Number(editing.plannedHours ?? 0),
+            actualHours: Number(editing.actualHours ?? 0),
+            status: editing.status ?? 'planned',
+            locationId: editing.locationId ?? '',
+            note: editing.note ?? '',
+          }
+        : {
+            id: uid('sh'),
+            employeeId: editing.employeeId,
+            date: editing.date,
+            shiftType: editing.shiftType ?? 'day',
+            plannedHours: Number(editing.plannedHours ?? 8),
+            actualHours: Number(editing.actualHours ?? 0),
+            status: editing.status ?? 'planned',
+            locationId: editing.locationId ?? '',
+            note: editing.note ?? '',
+            version: 1,
+            updatedAt: nowIso(),
+            updatedBy: session.email,
+            isArchived: false,
+          };
+      const res = upsertRecord('Shifts', record);
+      if (res.ok) {
+        pushToast('success', 'Зайнятість збережено');
+        setModalOpen(false);
+      }
+      return;
+    }
+
+    const records: Shift[] = [];
+    let cursor = editing.date;
+    let guard = 0;
+    while (cursor <= targetEnd && guard < 366) {
+      const existing = db.Shifts.find(
+        (s) => !s.isArchived && s.employeeId === editing.employeeId && s.date === cursor
+      );
+      records.push(
+        existing
+          ? {
+              ...existing,
+              shiftType: editing.shiftType ?? existing.shiftType ?? 'day',
+              plannedHours: Number(editing.plannedHours ?? existing.plannedHours ?? 8),
+              actualHours: Number(editing.actualHours ?? existing.actualHours ?? 0),
+              status: editing.status ?? existing.status ?? 'planned',
+              locationId: editing.locationId ?? '',
+              note: editing.note ?? '',
+            }
+          : {
+              id: uid('sh'),
+              employeeId: editing.employeeId,
+              date: cursor,
+              shiftType: editing.shiftType ?? 'day',
+              plannedHours: Number(editing.plannedHours ?? 8),
+              actualHours: Number(editing.actualHours ?? 0),
+              status: editing.status ?? 'planned',
+              locationId: editing.locationId ?? '',
+              note: editing.note ?? '',
+              version: 1,
+              updatedAt: nowIso(),
+              updatedBy: session.email,
+              isArchived: false,
+            }
+      );
+      cursor = addDaysIso(cursor, 1);
+      guard += 1;
+    }
+    const res = batchUpsertRecords('Shifts', records);
     if (res.ok) {
-      pushToast('success', 'Зайнятість збережено');
+      pushToast('success', `Зайнятість збережено (${records.length} дн.)`);
       setModalOpen(false);
     }
   };
@@ -779,37 +835,56 @@ export function ShiftsView() {
             </Select>
           </Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Дата">
-              <Input type="date" value={editing?.date ?? today} onChange={(e) => setEditing({ ...editing, date: e.target.value })} />
-            </Field>
-            <Field label="Дія / Вид робіт">
-              <Select
-                value={editing?.shiftType ?? activeActions[0]?.id ?? ''}
+            <Field label="Дата початку" required>
+              <Input
+                type="date"
+                required
+                value={editing?.date ?? today}
                 onChange={(e) => {
-                  const nextKey = e.target.value;
-                  setEditing({
-                    ...editing,
-                    shiftType: nextKey,
-                  });
+                  const next = e.target.value;
+                  setEditing({ ...editing, date: next });
+                  if (endDate && next && endDate < next) {
+                    setEndDate('');
+                  }
                 }}
-              >
-                {activeActions.map((act) => (
-                  <option key={act.id} value={act.id}>
-                    {act.name}
-                  </option>
-                ))}
-                {editing?.shiftType && !activeActions.some((act) => act.id === editing.shiftType) && (
-                  <option value={editing.shiftType}>{getShiftMeta(editing.shiftType).label}</option>
-                )}
-              </Select>
+              />
+            </Field>
+            <Field label="Дата закінчення">
+              <Input
+                type="date"
+                min={editing?.date || undefined}
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+              />
             </Field>
           </div>
+          <Field label="Дія / Вид робіт">
+            <Select
+              value={editing?.shiftType ?? activeActions[0]?.id ?? ''}
+              onChange={(e) => {
+                const nextKey = e.target.value;
+                setEditing({
+                  ...editing,
+                  shiftType: nextKey,
+                });
+              }}
+            >
+              {activeActions.map((act) => (
+                <option key={act.id} value={act.id}>
+                  {act.name}
+                </option>
+              ))}
+              {editing?.shiftType && !activeActions.some((act) => act.id === editing.shiftType) && (
+                <option value={editing.shiftType}>{getShiftMeta(editing.shiftType).label}</option>
+              )}
+            </Select>
+          </Field>
           <Field label="Локація">
             <Select
               value={editing?.locationId ?? ''}
               onChange={(e) => setEditing({ ...editing, locationId: e.target.value })}
             >
-              <option value="">Без локації</option>
+              <option value="">Не вказувати</option>
               {activeLocations.map((loc) => (
                 <option key={loc.id} value={loc.id}>
                   {loc.name}

@@ -1,20 +1,19 @@
-import { AppSettings, DatabaseState, OutboxOp } from './types';
+import { AppSettings, DatabaseState } from './types';
 
-const DB_KEY = 'staffsystem_local_cache_v1';
-const OUTBOX_KEY = 'staffsystem_outbox_v1';
+const LEGACY_DB_KEY = 'staffsystem_local_cache_v1';
 const SETTINGS_KEY = 'staffsystem_settings_v1';
 const THEME_KEY = 'staffsystem_theme';
 const LOCALE_UK_MIGRATED_KEY = 'staffsystem_locale_uk_migrated_v1';
 
 export const DEFAULT_SETTINGS: AppSettings = {
   syncMode: 'mock',
-  folderName: 'StaffSystem_Data',
-  folderId: 'local-folder-StaffSystem_Data',
-  spreadsheetId: 'local-sheet-StaffSystem_Master',
+  folderName: '',
+  folderId: '',
+  spreadsheetId: '',
   driveFileId: '',
   appsScriptUrl: '',
   pollingIntervalSec: 30,
-  simulatedLatencyMs: 320,
+  simulatedLatencyMs: 0,
   simulateOffline: false,
   enabledModules: {
     dashboard: true,
@@ -30,123 +29,68 @@ export const DEFAULT_SETTINGS: AppSettings = {
   columnMappings: {},
   locale: 'uk',
   theme: 'dark',
-  projectSheets: {
-    folderName: 'project',
-    folderId: '',
-    autoSync: true,
-    sheetIds: {},
-    sheetUrls: {},
-    sheetTabTitles: {},
-  },
 };
 
-export function loadLocalDb(fallback: () => DatabaseState): DatabaseState {
+export function hasLegacyLocalCache(): boolean {
   try {
-    const raw = localStorage.getItem(DB_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<DatabaseState>;
-      const base = fallback();
-      const merged: DatabaseState = { ...base, ...parsed };
-      if (!Array.isArray(parsed.Vacations)) {
-        merged.Vacations = base.Vacations;
-      }
-      if (Array.isArray(merged.RolePermissions)) {
-        const hasVacPerms = merged.RolePermissions.some((rp) => rp.moduleKey === 'Vacations');
-        if (!hasVacPerms) {
-          const vacDefaults = base.RolePermissions.filter((rp) => rp.moduleKey === 'Vacations');
-          const filteredOld = merged.RolePermissions.filter((rp) => (rp.moduleKey as string) !== 'Documents');
-          merged.RolePermissions = [...filteredOld, ...vacDefaults];
-        }
-      }
-      if (Array.isArray(merged.UsersRoles)) {
-        merged.UsersRoles = merged.UsersRoles.map((u) => ({
-          ...u,
-          allowedModules: u.allowedModules.replace(/\bDocuments\b/g, 'Vacations'),
-        }));
-      }
-      if (Array.isArray(merged.Dictionaries)) {
-        const hasShiftTypes = merged.Dictionaries.some((d) => d.dictType === 'shiftType');
-        if (!hasShiftTypes) {
-          const defaultShiftTypes = base.Dictionaries.filter((d) => d.dictType === 'shiftType');
-          merged.Dictionaries = [...merged.Dictionaries, ...defaultShiftTypes];
-        }
-      }
-      const replaceDomain = (val?: string) =>
-        typeof val === 'string'
-          ? val.replace(/@(staffsystem|company)\.local\b/gi, '@sy5.com')
-          : val;
-      let emailMigrated = false;
-      const migrateEmail = (val?: string): string => {
-        const next = replaceDomain(val) ?? '';
-        if (next !== (val ?? '')) emailMigrated = true;
-        return next;
-      };
-      if (Array.isArray(merged.Employees)) {
-        merged.Employees = merged.Employees.map((e) => ({
-          ...e,
-          email: migrateEmail(e.email),
-          updatedBy: migrateEmail(e.updatedBy),
-        }));
-      }
-      if (Array.isArray(merged.UsersRoles)) {
-        merged.UsersRoles = merged.UsersRoles.map((u) => ({
-          ...u,
-          email: migrateEmail(u.email),
-          updatedBy: migrateEmail(u.updatedBy),
-        }));
-      }
-      if (Array.isArray(merged.AuditLog)) {
-        merged.AuditLog = merged.AuditLog.map((a) => ({
-          ...a,
-          actorEmail: migrateEmail(a.actorEmail),
-        }));
-      }
-      const migrateUpdatedBy = <T extends { updatedBy: string }>(list: T[] | undefined): T[] | undefined =>
-        Array.isArray(list) ? list.map((r) => ({ ...r, updatedBy: migrateEmail(r.updatedBy) })) : list;
-      merged.Locations = migrateUpdatedBy(merged.Locations) ?? [];
-      merged.Actions = migrateUpdatedBy(merged.Actions) ?? [];
-      merged.DailyLogs = migrateUpdatedBy(merged.DailyLogs) ?? [];
-      merged.LocationAssignments = migrateUpdatedBy(merged.LocationAssignments) ?? [];
-      merged.Shifts = migrateUpdatedBy(merged.Shifts) ?? [];
-      merged.Assets = migrateUpdatedBy(merged.Assets) ?? [];
-      merged.Vacations = migrateUpdatedBy(merged.Vacations) ?? [];
-      merged.Dictionaries = migrateUpdatedBy(merged.Dictionaries) ?? [];
-      merged.RolePermissions = migrateUpdatedBy(merged.RolePermissions) ?? [];
-      if (emailMigrated) {
-        saveLocalDb(merged);
-      }
-      return merged;
-    }
+    const raw = localStorage.getItem(LEGACY_DB_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as Partial<DatabaseState>;
+    const count =
+      (Array.isArray(parsed.Employees) ? parsed.Employees.length : 0) +
+      (Array.isArray(parsed.Locations) ? parsed.Locations.length : 0) +
+      (Array.isArray(parsed.Shifts) ? parsed.Shifts.length : 0) +
+      (Array.isArray(parsed.Assets) ? parsed.Assets.length : 0);
+    return count > 0;
   } catch {
-    // ignore storage errors
-  }
-  const initial = fallback();
-  saveLocalDb(initial);
-  return initial;
-}
-
-export function saveLocalDb(db: DatabaseState): void {
-  try {
-    localStorage.setItem(DB_KEY, JSON.stringify(db));
-  } catch (err) {
-    console.error('[Storage] saveLocalDb error', err);
+    return false;
   }
 }
 
-export function loadOutbox(): OutboxOp[] {
+export function readLegacyLocalCache(): DatabaseState | null {
   try {
-    const raw = localStorage.getItem(OUTBOX_KEY);
-    return raw ? (JSON.parse(raw) as OutboxOp[]) : [];
+    const raw = localStorage.getItem(LEGACY_DB_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<DatabaseState>;
+    const replaceDomain = (val?: string) =>
+      typeof val === 'string'
+        ? val.replace(/@(staffsystem|company)\.local\b/gi, '@sy5.com')
+        : val;
+    const cleanEmail = (val?: string) => replaceDomain(val) ?? '';
+    const cleanUpdatedBy = <T extends { updatedBy: string }>(arr: T[] | undefined): T[] =>
+      Array.isArray(arr) ? arr.map((r) => ({ ...r, updatedBy: cleanEmail(r.updatedBy) })) : [];
+
+    return {
+      Employees: Array.isArray(parsed.Employees)
+        ? parsed.Employees.map((e) => ({
+            ...e,
+            email: cleanEmail(e.email),
+            updatedBy: cleanEmail(e.updatedBy),
+          }))
+        : [],
+      UsersRoles: Array.isArray(parsed.UsersRoles)
+        ? parsed.UsersRoles.map((u) => ({
+            ...u,
+            email: cleanEmail(u.email),
+            updatedBy: cleanEmail(u.updatedBy),
+            allowedModules: String(u.allowedModules ?? '*').replace(/\bDocuments\b/g, 'Vacations'),
+          }))
+        : [],
+      Shifts: cleanUpdatedBy(parsed.Shifts),
+      Assets: cleanUpdatedBy(parsed.Assets),
+      Vacations: cleanUpdatedBy(parsed.Vacations),
+      Locations: cleanUpdatedBy(parsed.Locations),
+      LocationAssignments: cleanUpdatedBy(parsed.LocationAssignments),
+      Actions: cleanUpdatedBy(parsed.Actions),
+      DailyLogs: cleanUpdatedBy(parsed.DailyLogs),
+      Dictionaries: cleanUpdatedBy(parsed.Dictionaries),
+      RolePermissions: cleanUpdatedBy(parsed.RolePermissions),
+      AuditLog: Array.isArray(parsed.AuditLog)
+        ? parsed.AuditLog.map((a) => ({ ...a, actorEmail: cleanEmail(a.actorEmail) }))
+        : [],
+    };
   } catch {
-    return [];
-  }
-}
-
-export function saveOutbox(ops: OutboxOp[]): void {
-  try {
-    localStorage.setItem(OUTBOX_KEY, JSON.stringify(ops));
-  } catch (err) {
-    console.error('[Storage] saveOutbox error', err);
+    return null;
   }
 }
 

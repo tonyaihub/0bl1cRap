@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   LayoutDashboard,
   ClipboardCheck,
@@ -17,8 +17,7 @@ import {
   AlertTriangle,
   Menu,
   X,
-  CheckCircle2,
-  CloudOff,
+  Database,
   LogOut,
   Settings2,
 } from 'lucide-react';
@@ -26,11 +25,9 @@ import { useApp } from '../core/appContext';
 import { MODULE_REGISTRY, isModuleEnabled } from '../core/moduleRegistry';
 import { t } from '../core/i18n';
 import { Avatar, Button } from '../core/ui';
-import { cn, formatShortName, formatTimeShort, todayIso } from '../core/utils';
-import { hasSeenDailyShiftPrompt, markDailyShiftPromptSeen } from '../core/shiftTypes';
+import { cn, formatShortName, formatTimeShort } from '../core/utils';
 import { GlobalSearchModal } from './GlobalSearchModal';
 import { QuickCreateModal } from './QuickCreateModal';
-import { ConflictModal } from './ConflictModal';
 import { ProfileModal } from './ProfileModal';
 import { DailyShiftModal } from './DailyShiftModal';
 import { EmployeeModal } from './EmployeeModal';
@@ -50,7 +47,9 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const {
     settings,
-    syncState,
+    firestoreStatus,
+    lastLoadedAt,
+    dbError,
     session,
     activeRoute,
     setActiveRoute,
@@ -58,7 +57,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     profileModalOpen,
     setProfileModalOpen,
     toggleTheme,
-    syncNow,
+    refreshFromDb,
     can,
     toasts,
     dismissToast,
@@ -67,18 +66,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
-  const [conflictOpen, setConflictOpen] = useState(false);
-  const [dailyShiftOpen, setDailyShiftOpen] = useState(false);
-
-  const today = todayIso();
-  useEffect(() => {
-    if (!hasSeenDailyShiftPrompt(session.employeeId, today)) {
-      setDailyShiftOpen(true);
-    }
-  }, [session.employeeId, today]);
+  const [dailyShiftOpen, setDailyShiftOpen] = useState(true);
 
   const handleDailyShiftDone = () => {
-    markDailyShiftPromptSeen(session.employeeId, today);
     setDailyShiftOpen(false);
   };
 
@@ -90,38 +80,39 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return m.permissions.some((p) => can(p).canView);
   });
 
-  const renderSyncIndicator = () => {
-    if (syncState.status === 'syncing') {
+  const renderDbIndicator = () => {
+    if (firestoreStatus === 'saving') {
       return (
         <span className="inline-flex items-center gap-1.5 text-xs text-sky-600 dark:text-sky-400 whitespace-nowrap">
           <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-          <span className="hidden lg:inline">{t(settings.locale, 'syncing')}</span>
+          <span className="hidden lg:inline">Збереження...</span>
         </span>
       );
     }
-    if (syncState.status === 'error') {
+    if (firestoreStatus === 'loading') {
       return (
-        <span className="inline-flex items-center gap-1.5 text-xs text-rose-600 dark:text-rose-400 whitespace-nowrap" title={syncState.lastError ?? ''}>
+        <span className="inline-flex items-center gap-1.5 text-xs text-sky-600 dark:text-sky-400 whitespace-nowrap">
+          <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+          <span className="hidden lg:inline">Завантаження...</span>
+        </span>
+      );
+    }
+    if (firestoreStatus === 'error') {
+      return (
+        <span
+          className="inline-flex items-center gap-1.5 text-xs text-rose-600 dark:text-rose-400 whitespace-nowrap"
+          title={dbError ?? ''}
+        >
           <AlertTriangle className="h-3.5 w-3.5" />
-          <span className="hidden lg:inline">{t(settings.locale, 'syncError')}</span>
-        </span>
-      );
-    }
-    if (syncState.status === 'queued') {
-      return (
-        <span className="inline-flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-400 whitespace-nowrap tabular-nums">
-          <CloudOff className="h-3.5 w-3.5" />
-          <span className="hidden lg:inline">
-            {t(settings.locale, 'queued')} ({syncState.pendingCount})
-          </span>
+          <span className="hidden lg:inline">Помилка БД</span>
         </span>
       );
     }
     return (
       <span className="inline-flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 whitespace-nowrap tabular-nums">
-        <CheckCircle2 className="h-3.5 w-3.5" />
+        <Database className="h-3.5 w-3.5" />
         <span className="hidden lg:inline">
-          {t(settings.locale, 'synced')} {syncState.lastSyncedAt ? `(${formatTimeShort(syncState.lastSyncedAt)})` : ''}
+          Firestore {lastLoadedAt ? `(${formatTimeShort(lastLoadedAt)})` : ''}
         </span>
       </span>
     );
@@ -253,23 +244,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            {renderSyncIndicator()}
-
-            {syncState.conflicts.length > 0 && (
-              <Button variant="danger" size="sm" onClick={() => setConflictOpen(true)}>
-                <AlertTriangle className="h-3.5 w-3.5" />
-                Конфлікт ({syncState.conflicts.length})
-              </Button>
-            )}
+            {renderDbIndicator()}
 
             <button
               type="button"
-              onClick={() => void syncNow()}
-              title={t(settings.locale, 'syncNow')}
+              onClick={() => void refreshFromDb()}
+              title="Оновити дані з бази Firestore"
               className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100 transition-colors cursor-pointer"
-              aria-label="Синхронізувати зараз"
+              aria-label="Оновити з БД"
             >
-              <RefreshCw className={cn('h-4 w-4', syncState.status === 'syncing' && 'animate-spin')} />
+              <RefreshCw
+                className={cn(
+                  'h-4 w-4',
+                  (firestoreStatus === 'loading' || firestoreStatus === 'saving') && 'animate-spin'
+                )}
+              />
             </button>
 
             <button
@@ -302,7 +291,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Global Modals */}
       <GlobalSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
       <QuickCreateModal open={quickOpen} onClose={() => setQuickOpen(false)} />
-      <ConflictModal open={conflictOpen} onClose={() => setConflictOpen(false)} />
       <ProfileModal open={profileModalOpen} onClose={() => setProfileModalOpen(false)} />
       <DailyShiftModal open={dailyShiftOpen} onDone={handleDailyShiftDone} />
       <EmployeeModal />

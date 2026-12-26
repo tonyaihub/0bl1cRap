@@ -1,16 +1,16 @@
 import React, { useMemo, useState } from 'react';
-import { MapPin, UserPlus, Calendar, Plus, CheckCircle2, Trash2 } from 'lucide-react';
-import { LocationAssignment, LocationItem } from '../../core/types';
+import { MapPin, Package, UserPlus, Calendar, Plus, CheckCircle2, Trash2 } from 'lucide-react';
+import { AssetStatus, LocationAssignment, LocationItem } from '../../core/types';
 import { useApp } from '../../core/appContext';
 import { Avatar, Button, ConfirmDialog, Drawer, Field, Input, Select, StatusTag, Textarea } from '../../core/ui';
+import { getLocationTypeLabel } from '../../core/locationTypes';
 import { ACTION_COLOR_STYLES, cn, formatDateRu, formatShortName, nowIso, parseCsvIds, todayIso, uid } from '../../core/utils';
 
-const LOCATION_TYPE_LABELS: Record<LocationItem['type'], string> = {
-  workshop: 'Цех / виробництво',
-  warehouse: 'Склад',
-  office: 'Офіс',
-  field: 'Виїзна група',
-  remote: 'Дистанційно',
+const ASSET_STATUS_META: Record<AssetStatus, { label: string; tone: 'emerald' | 'slate' | 'amber' | 'rose' }> = {
+  assigned: { label: 'Видано', tone: 'emerald' },
+  returned: { label: 'Повернуто', tone: 'slate' },
+  maintenance: { label: 'На ремонті / ТО', tone: 'amber' },
+  lost: { label: 'Втрачено', tone: 'rose' },
 };
 
 export function LocationStatusBadge({ status }: { status: LocationItem['status'] }) {
@@ -60,6 +60,11 @@ export function LocationDrawer({
     const ids = parseCsvIds(location.allowedActionIds);
     return db.Actions.filter((a) => !a.isArchived && (ids.includes('*') || ids.includes(a.id)));
   }, [db.Actions, location]);
+
+  const locationAssets = useMemo(() => {
+    if (!location) return [];
+    return db.Assets.filter((a) => !a.isArchived && a.locationId === location.id);
+  }, [db.Assets, location]);
 
   const participants = useMemo<MergedParticipant[]>(() => {
     if (!location) return [];
@@ -227,7 +232,7 @@ export function LocationDrawer({
       onClose={onClose}
       widthClass="max-w-3xl"
       title={location?.name ?? ''}
-      subtitle={location ? LOCATION_TYPE_LABELS[location.type] : ''}
+      subtitle={location ? getLocationTypeLabel(location.type, db.Dictionaries) : ''}
       headerRight={location ? <LocationStatusBadge status={location.status} /> : null}
     >
       {location && (
@@ -465,6 +470,68 @@ export function LocationDrawer({
                         )}
                       </tr>
                     ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Assets at this location */}
+          <div>
+            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
+              <Package className="h-4 w-4 text-indigo-500" />
+              <span>Майно на локації ({locationAssets.length})</span>
+            </div>
+            <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-500 dark:text-slate-400">
+                  <tr>
+                    <th className="px-4 py-2.5 font-medium">Найменування / S/N</th>
+                    <th className="px-4 py-2.5 font-medium">Категорія</th>
+                    <th className="px-4 py-2.5 font-medium">Відповідальний</th>
+                    <th className="px-4 py-2.5 font-medium">Статус</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                  {locationAssets.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="px-4 py-6 text-center text-sm text-slate-500 dark:text-slate-400">
+                        На цій локації ще не закріплено майно
+                      </td>
+                    </tr>
+                  ) : (
+                    locationAssets.map((a) => {
+                      const st = ASSET_STATUS_META[a.status] ?? ASSET_STATUS_META.assigned;
+                      return (
+                        <tr key={a.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/35">
+                          <td className="px-4 py-2.5">
+                            <div className="font-medium text-slate-900 dark:text-slate-100">{a.assetName}</div>
+                            {a.serialNumber && (
+                              <div className="text-[11px] font-mono text-slate-500">{a.serialNumber}</div>
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-300">
+                            {a.category || '—'}
+                          </td>
+                          <td className="px-4 py-2.5 text-xs font-medium text-slate-800 dark:text-slate-200">
+                            {a.employeeId ? (
+                              <button
+                                type="button"
+                                onClick={() => openEmployeeModal(a.employeeId)}
+                                className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer text-left"
+                              >
+                                {getEmployeeName(a.employeeId)}
+                              </button>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <StatusTag tone={st.tone}>{st.label}</StatusTag>
+                          </td>
+                        </tr>
+                      );
+                    })
                   )}
                 </tbody>
               </table>

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Plus, Search, RotateCcw, Pencil, Download, Trash2 } from 'lucide-react';
+import { Plus, Search, RotateCcw, Pencil, Download, Trash2, MapPin } from 'lucide-react';
 import { Asset, AssetCondition, AssetStatus } from '../../core/types';
 import { useApp } from '../../core/appContext';
 import { exportToCsv } from '../../core/csv';
@@ -21,7 +21,7 @@ const COND_LABELS: Record<AssetCondition, string> = {
 };
 
 export function AssetsView() {
-  const { db, session, can, upsertRecord, deleteRecord, pushToast, getEmployeeName, openEmployeeModal } = useApp();
+  const { db, session, can, upsertRecord, deleteRecord, pushToast, getEmployeeName, getLocationName, openEmployeeModal } = useApp();
   const perm = can('Assets');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | AssetStatus>('all');
@@ -35,6 +35,11 @@ export function AssetsView() {
     [db.Dictionaries]
   );
 
+  const locations = useMemo(
+    () => db.Locations.filter((l) => !l.isArchived),
+    [db.Locations]
+  );
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return db.Assets.filter((a) => {
@@ -46,15 +51,17 @@ export function AssetsView() {
         a.assetName.toLowerCase().includes(q) ||
         a.serialNumber.toLowerCase().includes(q) ||
         a.category.toLowerCase().includes(q) ||
-        getEmployeeName(a.employeeId).toLowerCase().includes(q)
+        getEmployeeName(a.employeeId).toLowerCase().includes(q) ||
+        (a.locationId ? getLocationName(a.locationId).toLowerCase().includes(q) : false)
       );
     });
-  }, [db.Assets, perm.scope, session.employeeId, statusFilter, search, getEmployeeName]);
+  }, [db.Assets, perm.scope, session.employeeId, statusFilter, search, getEmployeeName, getLocationName]);
 
   const openCreate = () => {
     setEditing(null);
     setForm({
       employeeId: db.Employees[0]?.id ?? '',
+      locationId: '',
       assetName: '',
       category: categories[0]?.label ?? 'Електроінструмент',
       serialNumber: '',
@@ -68,17 +75,18 @@ export function AssetsView() {
 
   const openEdit = (asset: Asset) => {
     setEditing(asset);
-    setForm({ ...asset });
+    setForm({ ...asset, locationId: asset.locationId ?? '' });
     setModalOpen(true);
   };
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     const record: Asset = editing
-      ? { ...editing, ...(form as Asset) }
+      ? { ...editing, ...(form as Asset), locationId: form.locationId ?? '' }
       : {
           id: uid('ast'),
           employeeId: form.employeeId ?? '',
+          locationId: form.locationId ?? '',
           assetName: form.assetName ?? '',
           category: form.category ?? '',
           serialNumber: form.serialNumber ?? '',
@@ -132,16 +140,18 @@ export function AssetsView() {
                   [
                     { key: 'name', label: 'Найменування' },
                     { key: 'category', label: 'Категорія' },
-                    { key: 'serial', label: 'Серійний номер' },
                     { key: 'employee', label: 'Співробітник' },
+                    { key: 'location', label: 'Локація' },
+                    { key: 'serial', label: 'Серійний номер' },
                     { key: 'status', label: 'Статус' },
                     { key: 'assignedAt', label: 'Дата видачі' },
                   ],
                   filtered.map((a) => ({
                     name: a.assetName,
                     category: a.category,
-                    serial: a.serialNumber,
                     employee: getEmployeeName(a.employeeId),
+                    location: a.locationId ? getLocationName(a.locationId) : '',
+                    serial: a.serialNumber,
                     status: STATUS_META[a.status].label,
                     assignedAt: formatDateRu(a.assignedAt),
                   }))
@@ -187,6 +197,7 @@ export function AssetsView() {
                 <th className="px-4 py-3 font-medium">Найменування / S/N</th>
                 <th className="px-4 py-3 font-medium">Категорія</th>
                 <th className="px-4 py-3 font-medium">Співробітник</th>
+                <th className="px-4 py-3 font-medium">Локація</th>
                 <th className="px-4 py-3 font-medium">Видано / Повернуто</th>
                 <th className="px-4 py-3 font-medium">Стан</th>
                 <th className="px-4 py-3 font-medium">Статус</th>
@@ -210,6 +221,16 @@ export function AssetsView() {
                       >
                         {getEmployeeName(a.employeeId)}
                       </button>
+                    ) : (
+                      '—'
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
+                    {a.locationId ? (
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="h-3 w-3 shrink-0 text-slate-400" />
+                        <span>{getLocationName(a.locationId)}</span>
+                      </span>
                     ) : (
                       '—'
                     )}
@@ -274,6 +295,16 @@ export function AssetsView() {
                 {db.Employees.filter((e) => !e.isArchived).map((e) => (
                   <option key={e.id} value={e.id}>
                     {formatShortName(e.fullName)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Локація">
+              <Select value={form.locationId ?? ''} onChange={(e) => setForm({ ...form, locationId: e.target.value })}>
+                <option value="">Без локації</option>
+                {locations.map((loc) => (
+                  <option key={loc.id} value={loc.id}>
+                    {loc.name}
                   </option>
                 ))}
               </Select>

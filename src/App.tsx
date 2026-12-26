@@ -1,5 +1,7 @@
 import React from 'react';
+import { RefreshCw } from 'lucide-react';
 import { AppProvider, useApp } from './core/appContext';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { AppShell } from './components/AppShell';
 import { LoginView } from './components/LoginView';
 import { DashboardView } from './modules/dashboard/DashboardView';
@@ -13,7 +15,18 @@ import { AdminView } from './modules/admin/AdminView';
 import { SettingsView } from './modules/settings/SettingsView';
 
 function ModuleRouter() {
-  const { activeRoute, settings, isAuthenticated } = useApp();
+  const { activeRoute, settings, authReady, isAuthenticated } = useApp();
+
+  if (!authReady) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300">
+        <div className="flex items-center gap-2.5 text-sm font-medium">
+          <RefreshCw className="h-4 w-4 animate-spin text-indigo-500" />
+          Завантаження...
+        </div>
+      </div>
+    );
+  }
 
   if (!isAuthenticated) {
     return <LoginView />;
@@ -49,8 +62,10 @@ function ModuleRouter() {
 
 export default function App() {
   return (
-    <AppProvider>
-      <ModuleRouter />
-    </AppProvider>
+    <ErrorBoundary>
+      <AppProvider>
+        <ModuleRouter />
+      </AppProvider>
+    </ErrorBoundary>
   );
 }

@@ -1,0 +1,353 @@
+{
+  "entities": {
+    "AdminEntry": {
+      "title": "AdminEntry",
+      "description": "Trusted administrator grant document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "serverUpdatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "serverUpdatedAt"]
+    },
+    "MemberEntry": {
+      "title": "MemberEntry",
+      "description": "Active company member binding Firebase Auth UID to an Employee record.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "employeeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "isActive": { "type": "boolean" },
+        "serverUpdatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "employeeId", "isActive", "serverUpdatedAt"]
+    },
+    "Employee": {
+      "title": "Employee",
+      "description": "Personnel profile record (contains PII: email, phone, birthDate).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "maxLength": 64 },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "rank": { "type": "string", "maxLength": 120 },
+        "callsign": { "type": "string", "maxLength": 120 },
+        "birthDate": { "type": "string", "maxLength": 32 },
+        "email": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 64 },
+        "departmentId": { "type": "string", "maxLength": 128 },
+        "roleTitle": { "type": "string", "maxLength": 200 },
+        "managerId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["active", "vacation", "sick", "business_trip", "inactive", "dismissed"] },
+        "hireDate": { "type": "string", "maxLength": 32 },
+        "tags": { "type": "string", "maxLength": 500 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "allowedLocationIds": { "type": "string", "maxLength": 2000 },
+        "pinCode": { "type": "string", "maxLength": 32 },
+        "version": { "type": "number" },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 200 },
+        "isArchived": { "type": "boolean" },
+        "serverUpdatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "fullName", "email", "phone", "roleTitle", "status", "version", "updatedAt", "updatedBy", "isArchived", "serverUpdatedAt"]
+    },
+    "UserRole": {
+      "title": "UserRole",
+      "description": "RBAC role assignment linking an Employee to a system role.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "employeeId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "systemRole": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "allowedModules": { "type": "string", "maxLength": 1000 },
+        "allowedLocationIds": { "type": "string", "maxLength": 2000 },
+        "isActive": { "type": "boolean" },
+        "version": { "type": "number" },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 200 },
+        "isArchived": { "type": "boolean" },
+        "serverUpdatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "employeeId", "email", "systemRole", "allowedModules", "allowedLocationIds", "isActive", "version", "updatedAt", "updatedBy", "isArchived", "serverUpdatedAt"]
+    },
+    "Shift": {
+      "title": "Shift",
+      "description": "Daily employment schedule entry for an employee.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "employeeId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "shiftType": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "plannedHours": { "type": "number" },
+        "actualHours": { "type": "number" },
+        "status": { "type": "string", "enum": ["planned", "confirmed", "completed", "cancelled"] },
+        "locationId": { "type": "string", "maxLength": 128 },
+        "note": { "type": "string", "maxLength": 2000 },
+        "version": { "type": "number" },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 200 },
+        "isArchived": { "type": "boolean" },
+        "serverUpdatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "employeeId", "date", "shiftType", "plannedHours", "actualHours", "status", "note", "version", "updatedAt", "updatedBy", "isArchived", "serverUpdatedAt"]
+    },
+    "Asset": {
+      "title": "Asset",
+      "description": "Inventory/equipment item assigned to an employee and optional location.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "employeeId": { "type": "string", "maxLength": 128 },
+        "locationId": { "type": "string", "maxLength": 128 },
+        "assetName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "serialNumber": { "type": "string", "maxLength": 120 },
+        "assignedAt": { "type": "string", "maxLength": 32 },
+        "returnedAt": { "type": "string", "maxLength": 32 },
+        "condition": { "type": "string", "enum": ["new", "good", "fair", "damaged"] },
+        "status": { "type": "string", "enum": ["assigned", "returned", "maintenance", "lost"] },
+        "version": { "type": "number" },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 200 },
+        "isArchived": { "type": "boolean" },
+        "serverUpdatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "employeeId", "assetName", "category", "serialNumber", "assignedAt", "returnedAt", "condition", "status", "version", "updatedAt", "updatedBy", "isArchived", "serverUpdatedAt"]
+    },
+    "Vacation": {
+      "title": "Vacation",
+      "description": "Employee vacation or leave period.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "employeeId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "vacationType": { "type": "string", "enum": ["annual", "unpaid", "study", "additional", "other"] },
+        "startDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "endDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "daysCount": { "type": "number" },
+        "status": { "type": "string", "enum": ["planned", "approved", "active", "completed", "cancelled"] },
+        "note": { "type": "string", "maxLength": 2000 },
+        "version": { "type": "number" },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 200 },
+        "isArchived": { "type": "boolean" },
+        "serverUpdatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "employeeId", "vacationType", "startDate", "endDate", "daysCount", "status", "note", "version", "updatedAt", "updatedBy", "isArchived", "serverUpdatedAt"]
+    },
+    "LocationItem": {
+      "title": "LocationItem",
+      "description": "Work site, warehouse, office, or field location.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "type": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "status": { "type": "string", "enum": ["active", "in_development", "inactive"] },
+        "address": { "type": "string", "maxLength": 500 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "managerId": { "type": "string", "maxLength": 128 },
+        "allowedActionIds": { "type": "string", "maxLength": 2000 },
+        "version": { "type": "number" },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 200 },
+        "isArchived": { "type": "boolean" },
+        "serverUpdatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "type", "status", "address", "description", "managerId", "allowedActionIds", "version", "updatedAt", "updatedBy", "isArchived", "serverUpdatedAt"]
+    },
+    "LocationAssignment": {
+      "title": "LocationAssignment",
+      "description": "Assignment linking an employee to a location over a date range.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "locationId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "roleOrAction": { "type": "string", "maxLength": 200 },
+        "startDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "endDate": { "type": "string", "maxLength": 32 },
+        "status": { "type": "string", "enum": ["active", "planned", "completed"] },
+        "note": { "type": "string", "maxLength": 2000 },
+        "version": { "type": "number" },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 200 },
+        "isArchived": { "type": "boolean" },
+        "serverUpdatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "locationId", "employeeId", "roleOrAction", "startDate", "endDate", "status", "note", "version", "updatedAt", "updatedBy", "isArchived", "serverUpdatedAt"]
+    },
+    "ActionItem": {
+      "title": "ActionItem",
+      "description": "Configured work action / activity type.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "category": { "type": "string", "maxLength": 120 },
+        "color": { "type": "string", "maxLength": 32 },
+        "requiresComment": { "type": "boolean" },
+        "isActive": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "defaultHours": { "type": "number" },
+        "version": { "type": "number" },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 200 },
+        "isArchived": { "type": "boolean" },
+        "serverUpdatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "category", "color", "requiresComment", "isActive", "notes", "version", "updatedAt", "updatedBy", "isArchived", "serverUpdatedAt"]
+    },
+    "DailyLog": {
+      "title": "DailyLog",
+      "description": "Daily check-in log entry for an employee at a location.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "employeeId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "locationId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "startTime": { "type": "string", "maxLength": 16 },
+        "endTime": { "type": "string", "maxLength": 16 },
+        "hours": { "type": "number" },
+        "status": { "type": "string", "enum": ["in_progress", "completed"] },
+        "comment": { "type": "string", "maxLength": 2000 },
+        "version": { "type": "number" },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 200 },
+        "isArchived": { "type": "boolean" },
+        "serverUpdatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "date", "employeeId", "locationId", "actionId", "startTime", "endTime", "hours", "status", "comment", "version", "updatedAt", "updatedBy", "isArchived", "serverUpdatedAt"]
+    },
+    "DictionaryItem": {
+      "title": "DictionaryItem",
+      "description": "Configurable dictionary entry (departments, roles, categories, etc.).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dictType": { "type": "string", "enum": ["department", "roleTitle", "rank", "assetCategory", "vacationType", "actionCategory", "shiftType", "locationType"] },
+        "key": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "label": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "color": { "type": "string", "maxLength": 32 },
+        "sortOrder": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "defaultHours": { "type": "number" },
+        "unit": { "type": "string", "enum": ["pcs", "l", "kg", "m"] },
+        "version": { "type": "number" },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 200 },
+        "isArchived": { "type": "boolean" },
+        "serverUpdatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "dictType", "key", "label", "color", "sortOrder", "isActive", "version", "updatedAt", "updatedBy", "isArchived", "serverUpdatedAt"]
+    },
+    "RolePermission": {
+      "title": "RolePermission",
+      "description": "Dynamic permission matrix rule for a role and module.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "roleKey": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "roleName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "moduleKey": { "type": "string", "enum": ["Dashboard", "Employees", "DailyLogs", "Shifts", "Locations", "LocationAssignments", "Actions", "Assets", "Vacations", "Dictionaries", "AuditLog", "UsersRoles", "RolePermissions", "AdminPanel"] },
+        "scope": { "type": "string", "enum": ["own", "location", "all"] },
+        "canView": { "type": "boolean" },
+        "canCreate": { "type": "boolean" },
+        "canEdit": { "type": "boolean" },
+        "canArchive": { "type": "boolean" },
+        "canExport": { "type": "boolean" },
+        "canManage": { "type": "boolean" },
+        "version": { "type": "number" },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 200 },
+        "isArchived": { "type": "boolean" },
+        "serverUpdatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "roleKey", "roleName", "moduleKey", "scope", "canView", "canCreate", "canEdit", "canArchive", "canExport", "canManage", "version", "updatedAt", "updatedBy", "isArchived", "serverUpdatedAt"]
+    },
+    "AuditLogEntry": {
+      "title": "AuditLogEntry",
+      "description": "Immutable change log record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "timestamp": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "actorEmail": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "entityType": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "entityId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "action": { "type": "string", "enum": ["create", "update", "archive", "restore", "delete", "batch_update", "conflict_resolved", "sync"] },
+        "beforeJson": { "type": "string", "maxLength": 16000 },
+        "afterJson": { "type": "string", "maxLength": 16000 },
+        "serverUpdatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "timestamp", "actorEmail", "entityType", "entityId", "action", "beforeJson", "afterJson", "serverUpdatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminEntry" },
+      "description": "Admin UID grants managed by existing admins."
+    },
+    "/members/{uid}": {
+      "schema": { "$ref": "#/entities/MemberEntry" },
+      "description": "Active company members linked to Employee IDs."
+    },
+    "/Employees/{employeeId}": {
+      "schema": { "$ref": "#/entities/Employee" },
+      "description": "Personnel directory (PII restricted to admin or owner)."
+    },
+    "/UsersRoles/{roleId}": {
+      "schema": { "$ref": "#/entities/UserRole" },
+      "description": "System role assignments."
+    },
+    "/Shifts/{shiftId}": {
+      "schema": { "$ref": "#/entities/Shift" },
+      "description": "Schedule and daily employment entries."
+    },
+    "/Assets/{assetId}": {
+      "schema": { "$ref": "#/entities/Asset" },
+      "description": "Equipment and inventory records."
+    },
+    "/Vacations/{vacationId}": {
+      "schema": { "$ref": "#/entities/Vacation" },
+      "description": "Vacation and leave periods."
+    },
+    "/Locations/{locationId}": {
+      "schema": { "$ref": "#/entities/LocationItem" },
+      "description": "Operational locations."
+    },
+    "/LocationAssignments/{assignmentId}": {
+      "schema": { "$ref": "#/entities/LocationAssignment" },
+      "description": "Employee assignments to locations."
+    },
+    "/Actions/{actionId}": {
+      "schema": { "$ref": "#/entities/ActionItem" },
+      "description": "Configured work action types."
+    },
+    "/DailyLogs/{logId}": {
+      "schema": { "$ref": "#/entities/DailyLog" },
+      "description": "Daily check-in activity logs."
+    },
+    "/Dictionaries/{dictId}": {
+      "schema": { "$ref": "#/entities/DictionaryItem" },
+      "description": "System dictionaries and categories."
+    },
+    "/RolePermissions/{permId}": {
+      "schema": { "$ref": "#/entities/RolePermission" },
+      "description": "Role-based access matrix."
+    },
+    "/AuditLog/{auditId}": {
+      "schema": { "$ref": "#/entities/AuditLogEntry" },
+      "description": "Append-only audit trail."
+    }
+  }
+}

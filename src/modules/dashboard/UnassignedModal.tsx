@@ -62,7 +62,6 @@ export function UnassignedModal({
       return (
         r.employee.fullName.toLowerCase().includes(q) ||
         r.employee.roleTitle.toLowerCase().includes(q) ||
-        r.employee.tags.toLowerCase().includes(q) ||
         r.departmentLabel.toLowerCase().includes(q)
       );
     });

@@ -1,77 +1,80 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import {
   AppSettings,
+  AuditLogEntry,
   CurrentSession,
   DatabaseState,
   ModuleKey,
-  OutboxOp,
-  ProjectSheetKey,
-  ProjectSheetsConfig,
   SheetName,
-  SyncState,
   ToastMessage,
   ToastType,
 } from './types';
 import { createSeedDatabase } from './seedData';
-import { applyThemeToDom, loadSettings, saveSettings } from './storage';
-import { SyncEngine } from '../services/googleSync/syncEngine';
+import {
+  applyThemeToDom,
+  hasLegacyLocalCache,
+  loadSettings,
+  readLegacyLocalCache,
+  saveSettings,
+} from './storage';
+import { validateRecord } from './schemas';
 import { eventBus } from './eventBus';
 import { EffectivePermission, getModulePermission } from './permissions';
-import { formatShortName, uid } from './utils';
-import type { User } from 'firebase/auth';
+import { formatShortName, nowIso, uid } from './utils';
 import {
-  authenticate,
-  findCredentialByEmployeeId,
-  hasAnyCredential,
-  registerFirstAdmin,
-  updateOwnCredentials,
-} from './auth';
+  auth,
+  googleProvider,
+  isPermissionDeniedError,
+  isQuotaExceededError,
+  testConnection,
+} from '../services/firebase/firebaseApp';
 import {
-  clearAccessToken,
-  getAccessToken,
-  googleSignIn,
-  googleSignOut,
-  initGoogleAuth,
-} from '../services/googleSync/googleAuth';
-import { GoogleAuthExpiredError } from '../services/googleSync/googleDriveService';
-import {
-  pushProjectSheet,
-  SHEET_TO_PROJECT_KEY,
-} from '../services/googleSync/projectSheetsStore';
+  appendAuditLogToFirestore,
+  batchDeleteFirestoreDocs,
+  batchUpsertFirestoreDocs,
+  checkUserAccess,
+  deleteFirestoreDoc,
+  emptyDatabaseState,
+  fetchDatabaseOnce,
+  isBootstrappedAdminEmail,
+  subscribeToDatabase,
+  upsertFirestoreDoc,
+  writeFullDatabaseToFirestore,
+} from '../services/firebase/firestoreService';
 
-const FALLBACK_PROJECT_SHEETS: ProjectSheetsConfig = {
-  folderName: 'project',
-  folderId: '',
-  autoSync: true,
-  sheetIds: {},
-  sheetUrls: {},
-  sheetTabTitles: {},
-};
+export type FirestoreStatus = 'connected' | 'loading' | 'saving' | 'error';
 
 interface AppContextValue {
   db: DatabaseState;
   settings: AppSettings;
-  syncState: SyncState;
-  outbox: OutboxOp[];
   session: CurrentSession;
   toasts: ToastMessage[];
   activeRoute: string;
   setActiveRoute: (route: string) => void;
+  authReady: boolean;
+  authUser: User | null;
+  authLoading: boolean;
   isAuthenticated: boolean;
-  hasCredentials: boolean;
+  isAdmin: boolean;
+  isActiveMember: boolean;
+  dbLoading: boolean;
+  dbEmpty: boolean;
+  dbError: string | null;
+  firestoreStatus: FirestoreStatus;
+  lastLoadedAt: string | null;
+  hasLocalCacheToMigrate: boolean;
+  migrating: boolean;
   profileModalOpen: boolean;
   setProfileModalOpen: (open: boolean) => void;
   employeeModalId: string | null;
   openEmployeeModal: (employeeId: string) => void;
   closeEmployeeModal: () => void;
-  login: (email: string, password: string) => Promise<{ ok: true } | { ok: false; error: string }>;
-  setupFirstAdmin: (email: string, password: string) => Promise<{ ok: true } | { ok: false; error: string }>;
-  logout: () => void;
-  updateProfileCredentials: (params: {
-    currentPassword: string;
-    newEmail: string;
-    newPassword?: string;
-  }) => Promise<{ ok: true } | { ok: false; error: string }>;
+  loginWithGoogle: () => Promise<{ ok: true } | { ok: false; error: string }>;
+  logout: () => Promise<void>;
+  refreshFromDb: () => Promise<void>;
+  migrateLocalDataToDb: () => Promise<void>;
+  seedInitialDataToDb: () => Promise<void>;
   updateSettings: (partial: Partial<AppSettings>) => void;
   toggleTheme: () => void;
   toggleModule: (moduleId: string, enabled: boolean) => void;
@@ -86,19 +89,6 @@ interface AppContextValue {
   ) => { ok: true; count: number } | { ok: false; error: string };
   deleteRecord: (sheet: SheetName, id: string) => { ok: true } | { ok: false; error: string };
   batchDeleteRecords: (sheet: SheetName, ids: string[]) => { ok: true; count: number } | { ok: false; error: string };
-  replaceDatabase: (nextDb: DatabaseState) => void;
-  googleUser: User | null;
-  googleToken: string | null;
-  googleAuthChecking: boolean;
-  googleAuthLoading: boolean;
-  connectGoogleDrive: () => Promise<{ ok: true; user: User; token: string } | { ok: false; error: string }>;
-  disconnectGoogleDrive: () => Promise<void>;
-  clearGoogleSession: () => void;
-  syncNow: () => Promise<void>;
-  resolveConflict: (conflictId: string, resolution: 'keep_local' | 'accept_remote') => Promise<void>;
-  simulateConflict: () => void;
-  simulateRateLimit: () => void;
-  resetDemoData: () => void;
   pushToast: (type: ToastType, message: string) => void;
   dismissToast: (id: string) => void;
   getEmployeeName: (id: string) => string;
@@ -110,148 +100,57 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null);
 
+function formatWriteError(err: unknown): string {
+  if (isQuotaExceededError(err)) {
+    return 'Перевищено добову квоту Firestore. Квота оновиться наступного дня.';
+  }
+  if (isPermissionDeniedError(err)) {
+    return 'Недостатньо прав для запису в базу даних.';
+  }
+  return err instanceof Error ? err.message : 'Помилка збереження в базі даних';
+}
+
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
-  const engineRef = useRef<SyncEngine | null>(null);
-  const [googleUser, setGoogleUser] = useState<User | null>(null);
-  const [googleToken, setGoogleToken] = useState<string | null>(null);
-  const [googleAuthChecking, setGoogleAuthChecking] = useState<boolean>(true);
-  const [googleAuthLoading, setGoogleAuthLoading] = useState<boolean>(false);
-  const settingsRef = useRef<AppSettings>(settings);
-  const suppressAutoPushRef = useRef<boolean>(false);
-  const pendingProjectKeysRef = useRef<Set<ProjectSheetKey>>(new Set());
-  const autoPushTimerRef = useRef<number | null>(null);
-  const autoPushInFlightRef = useRef<boolean>(false);
-
-  useEffect(() => {
-    settingsRef.current = settings;
-  }, [settings]);
-
-  if (!engineRef.current) {
-    engineRef.current = new SyncEngine(settings, createSeedDatabase, ({ folderId, fileId }) => {
-      setSettings((prev) => {
-        if (prev.folderId === folderId && prev.driveFileId === fileId) return prev;
-        const next: AppSettings = { ...prev, folderId, driveFileId: fileId };
-        saveSettings(next);
-        engineRef.current?.updateSettings(next);
-        return next;
-      });
-    });
-  }
-
-  const [dbVersion, setDbVersion] = useState(0);
-  const [syncState, setSyncState] = useState<SyncState>(() => engineRef.current!.getSyncState());
+  const [db, setDb] = useState<DatabaseState>(() => emptyDatabaseState());
+  const dbRef = useRef<DatabaseState>(db);
+  const [authReady, setAuthReady] = useState(false);
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [isActiveMember, setIsActiveMember] = useState(false);
+  const [memberEmployeeId, setMemberEmployeeId] = useState<string | null>(null);
+  const [dbLoading, setDbLoading] = useState(false);
+  const [dbError, setDbError] = useState<string | null>(null);
+  const [firestoreStatus, setFirestoreStatus] = useState<FirestoreStatus>('loading');
+  const [lastLoadedAt, setLastLoadedAt] = useState<string | null>(null);
+  const [hasLocalCacheToMigrate, setHasLocalCacheToMigrate] = useState<boolean>(() =>
+    hasLegacyLocalCache()
+  );
+  const [migrating, setMigrating] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [activeRoute, setActiveRoute] = useState<string>('dashboard');
-  const [sessionEmpId, setSessionEmpId] = useState<string>('emp-01');
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
-  const [hasCredentials, setHasCredentials] = useState<boolean>(() => hasAnyCredential());
   const [profileModalOpen, setProfileModalOpen] = useState<boolean>(false);
   const [employeeModalId, setEmployeeModalId] = useState<string | null>(null);
-  const openEmployeeModal = useCallback((id: string) => {
-    if (id) setEmployeeModalId(id);
-  }, []);
-  const closeEmployeeModal = useCallback(() => setEmployeeModalId(null), []);
+
+  useEffect(() => {
+    dbRef.current = db;
+  }, [db]);
 
   useEffect(() => {
     applyThemeToDom(settings.theme);
   }, [settings.theme]);
 
   useEffect(() => {
-    const engine = engineRef.current!;
+    void testConnection();
+  }, []);
 
-    const flushAutoPush = async () => {
-      if (autoPushInFlightRef.current) {
-        if (pendingProjectKeysRef.current.size > 0 && autoPushTimerRef.current === null) {
-          autoPushTimerRef.current = window.setTimeout(() => {
-            autoPushTimerRef.current = null;
-            void flushAutoPush();
-          }, 900);
-        }
-        return;
-      }
+  const openEmployeeModal = useCallback((id: string) => {
+    if (id) setEmployeeModalId(id);
+  }, []);
+  const closeEmployeeModal = useCallback(() => setEmployeeModalId(null), []);
 
-      const token = getAccessToken();
-      const ps = settingsRef.current.projectSheets ?? FALLBACK_PROJECT_SHEETS;
-      if (!token || !ps.autoSync) {
-        pendingProjectKeysRef.current.clear();
-        return;
-      }
-
-      const keys = Array.from(pendingProjectKeysRef.current);
-      pendingProjectKeysRef.current.clear();
-      if (keys.length === 0) return;
-
-      autoPushInFlightRef.current = true;
-      const updatedTabs: Partial<Record<ProjectSheetKey, string>> = {};
-      let syncedAny = false;
-      try {
-        for (const key of keys) {
-          if (!ps.sheetIds[key]) continue;
-          const res = await pushProjectSheet(token, key, engine.getDatabase(), {
-            ...ps,
-            sheetTabTitles: { ...ps.sheetTabTitles, ...updatedTabs },
-          });
-          updatedTabs[key] = res.tabTitle;
-          syncedAny = true;
-        }
-        if (syncedAny) {
-          setSettings((prev) => {
-            const prevPs = prev.projectSheets ?? FALLBACK_PROJECT_SHEETS;
-            const next: AppSettings = {
-              ...prev,
-              projectSheets: {
-                ...prevPs,
-                sheetTabTitles: { ...prevPs.sheetTabTitles, ...updatedTabs },
-                lastSyncedAt: new Date().toISOString(),
-              },
-            };
-            saveSettings(next);
-            engineRef.current?.updateSettings(next);
-            return next;
-          });
-        }
-      } catch (err) {
-        if (err instanceof GoogleAuthExpiredError) {
-          clearAccessToken();
-          setGoogleUser(null);
-          setGoogleToken(null);
-          eventBus.emit('toast:push', {
-            id: uid('toast'),
-            type: 'warning',
-            message: 'Сесія Google завершилася. Увійдіть повторно для автосинхронізації таблиць.',
-          });
-        }
-      } finally {
-        autoPushInFlightRef.current = false;
-        if (pendingProjectKeysRef.current.size > 0 && autoPushTimerRef.current === null) {
-          autoPushTimerRef.current = window.setTimeout(() => {
-            autoPushTimerRef.current = null;
-            void flushAutoPush();
-          }, 900);
-        }
-      }
-    };
-
-    const offData = eventBus.on('data:changed', ({ sheet }) => {
-      setDbVersion((v) => v + 1);
-      if (suppressAutoPushRef.current) return;
-      const projectKey = SHEET_TO_PROJECT_KEY[sheet as SheetName];
-      if (!projectKey) return;
-      const token = getAccessToken();
-      const ps = settingsRef.current.projectSheets ?? FALLBACK_PROJECT_SHEETS;
-      if (!token || !ps.autoSync || !ps.sheetIds[projectKey]) return;
-
-      pendingProjectKeysRef.current.add(projectKey);
-      if (autoPushTimerRef.current !== null) {
-        window.clearTimeout(autoPushTimerRef.current);
-      }
-      autoPushTimerRef.current = window.setTimeout(() => {
-        autoPushTimerRef.current = null;
-        void flushAutoPush();
-      }, 900);
-    });
-    const offSync = eventBus.on('sync:state', (st) => setSyncState(st));
+  useEffect(() => {
     const offToast = eventBus.on('toast:push', (toast) => {
       setToasts((prev) => [...prev.slice(-3), toast]);
       window.setTimeout(() => {
@@ -259,77 +158,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }, 4200);
     });
     const offNav = eventBus.on('navigate', ({ route }) => setActiveRoute(route));
-
     return () => {
-      if (autoPushTimerRef.current !== null) {
-        window.clearTimeout(autoPushTimerRef.current);
-        autoPushTimerRef.current = null;
-      }
-      offData();
-      offSync();
       offToast();
       offNav();
-      engine.dispose();
     };
   }, []);
-
-  useEffect(() => {
-    const unsubscribe = initGoogleAuth(
-      (user, token) => {
-        setGoogleUser(user);
-        setGoogleToken(token);
-        setGoogleAuthChecking(false);
-      },
-      () => {
-        setGoogleUser(null);
-        setGoogleToken(null);
-        setGoogleAuthChecking(false);
-      }
-    );
-    return unsubscribe;
-  }, []);
-
-  // Re-read reference cleanly on each dbVersion tick
-  const db = useMemo(() => {
-    void dbVersion;
-    const raw = engineRef.current!.getDatabase();
-    return {
-      Employees: [...raw.Employees],
-      Shifts: [...raw.Shifts],
-      Assets: [...raw.Assets],
-      Vacations: [...raw.Vacations],
-      Dictionaries: [...raw.Dictionaries],
-      AuditLog: [...raw.AuditLog],
-      UsersRoles: [...raw.UsersRoles],
-      Locations: [...raw.Locations],
-      Actions: [...raw.Actions],
-      DailyLogs: [...raw.DailyLogs],
-      RolePermissions: [...raw.RolePermissions],
-      LocationAssignments: [...raw.LocationAssignments],
-    };
-  }, [dbVersion]);
-
-  const outbox = useMemo(() => {
-    void dbVersion;
-    void syncState.pendingCount;
-    return engineRef.current!.getOutbox();
-  }, [dbVersion, syncState.pendingCount]);
-
-  const session: CurrentSession = useMemo(() => {
-    const emp = db.Employees.find((e) => e.id === sessionEmpId) ?? db.Employees[0];
-    const ur = db.UsersRoles.find((u) => !u.isArchived && u.employeeId === emp?.id);
-    const cred = emp ? findCredentialByEmployeeId(emp.id) : undefined;
-    const roleKey = ur?.systemRole ?? 'employee';
-    const rolePerm = db.RolePermissions.find((rp) => rp.roleKey === roleKey);
-    return {
-      employeeId: emp?.id ?? 'emp-01',
-      email: cred?.email || ur?.email || emp?.email || 'user@sy5.com',
-      fullName: emp?.fullName ?? 'Користувач',
-      roleKey,
-      roleName: rolePerm?.roleName ?? roleKey,
-      allowedLocationIds: ur?.allowedLocationIds ?? emp?.allowedLocationIds ?? '*',
-    };
-  }, [db.Employees, db.UsersRoles, db.RolePermissions, sessionEmpId, isAuthenticated]);
 
   const pushToast = useCallback((type: ToastType, message: string) => {
     eventBus.emit('toast:push', { id: uid('toast'), type, message });
@@ -339,11 +172,110 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
+  // Firebase Auth listener
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      setAuthUser(user);
+      setDbError(null);
+      if (!user) {
+        setIsAdmin(false);
+        setIsActiveMember(false);
+        setMemberEmployeeId(null);
+        setDb(emptyDatabaseState());
+        setDbLoading(false);
+        setFirestoreStatus('connected');
+        setAuthReady(true);
+        return;
+      }
+
+      setDbLoading(true);
+      setFirestoreStatus('loading');
+      try {
+        const access = await checkUserAccess(user);
+        setIsAdmin(access.isAdmin);
+        setIsActiveMember(access.isActiveMember);
+        setMemberEmployeeId(access.memberEmployeeId);
+      } catch (err) {
+        setDbError(err instanceof Error ? err.message : 'Не вдалося перевірити права доступу');
+        setFirestoreStatus('error');
+        setDbLoading(false);
+      } finally {
+        setAuthReady(true);
+      }
+    });
+    return unsubscribe;
+  }, []);
+
+  // Live Firestore subscriptions scoped to current authenticated user
+  useEffect(() => {
+    if (!authReady || !authUser) return;
+    setDbLoading(true);
+    setFirestoreStatus('loading');
+    setDbError(null);
+
+    const unsubscribe = subscribeToDatabase({
+      user: authUser,
+      isAdmin,
+      memberEmployeeId,
+      onCollectionUpdate: (sheet, rows) => {
+        setDb((prev) => ({
+          ...prev,
+          [sheet]: rows,
+        }));
+        setLastLoadedAt(nowIso());
+      },
+      onReady: () => {
+        setDbLoading(false);
+        setFirestoreStatus('connected');
+      },
+      onError: (msg) => {
+        setDbError(msg);
+        setFirestoreStatus('error');
+      },
+    });
+
+    return () => {
+      unsubscribe();
+    };
+  }, [authReady, authUser, isAdmin, memberEmployeeId]);
+
+  const dbEmpty = useMemo(() => {
+    return (
+      !dbLoading &&
+      db.Employees.length === 0 &&
+      db.Locations.length === 0 &&
+      db.Dictionaries.length === 0 &&
+      db.Actions.length === 0
+    );
+  }, [dbLoading, db.Employees.length, db.Locations.length, db.Dictionaries.length, db.Actions.length]);
+
+  const session: CurrentSession = useMemo(() => {
+    const email = authUser?.email ?? 'guest@sy5.com';
+    const matchingEmp =
+      db.Employees.find((e) => !e.isArchived && e.email.toLowerCase() === email.toLowerCase()) ??
+      (memberEmployeeId ? db.Employees.find((e) => e.id === memberEmployeeId) : undefined);
+    const ur =
+      db.UsersRoles.find((u) => !u.isArchived && u.email.toLowerCase() === email.toLowerCase()) ??
+      (matchingEmp ? db.UsersRoles.find((u) => !u.isArchived && u.employeeId === matchingEmp.id) : undefined);
+
+    const isBootstrap = isBootstrappedAdminEmail(email);
+    const roleKey = isAdmin || isBootstrap ? 'admin' : ur?.systemRole ?? 'employee';
+    const rolePerm = db.RolePermissions.find((rp) => rp.roleKey === roleKey);
+
+    return {
+      employeeId: matchingEmp?.id ?? memberEmployeeId ?? 'emp-01',
+      email,
+      fullName: matchingEmp?.fullName ?? authUser?.displayName ?? email,
+      roleKey,
+      roleName: rolePerm?.roleName ?? (roleKey === 'admin' ? 'Адміністратор' : roleKey),
+      allowedLocationIds: isAdmin || isBootstrap ? '*' : ur?.allowedLocationIds ?? matchingEmp?.allowedLocationIds ?? '*',
+    };
+  }, [authUser, db.Employees, db.UsersRoles, db.RolePermissions, isAdmin, memberEmployeeId]);
+
   const updateSettings = useCallback((partial: Partial<AppSettings>) => {
     setSettings((prev) => {
       const next = { ...prev, ...partial };
       saveSettings(next);
-      engineRef.current?.updateSettings(next);
       return next;
     });
   }, []);
@@ -371,83 +303,279 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const can = useCallback(
-    (moduleKey: ModuleKey) => getModulePermission(db.RolePermissions, session.roleKey, moduleKey),
-    [db.RolePermissions, session.roleKey]
+    (moduleKey: ModuleKey) => {
+      if (isAdmin || session.roleKey === 'admin') {
+        return {
+          scope: 'all' as const,
+          canView: true,
+          canCreate: true,
+          canEdit: true,
+          canArchive: true,
+          canExport: true,
+          canManage: true,
+        };
+      }
+      const ur =
+        db.UsersRoles.find(
+          (u) => !u.isArchived && u.email.toLowerCase() === session.email.toLowerCase()
+        ) ??
+        db.UsersRoles.find((u) => !u.isArchived && u.employeeId === session.employeeId);
+      if (ur && !ur.isActive) {
+        return {
+          scope: 'own' as const,
+          canView: false,
+          canCreate: false,
+          canEdit: false,
+          canArchive: false,
+          canExport: false,
+          canManage: false,
+        };
+      }
+      if (ur && ur.allowedModules && ur.allowedModules.trim() !== '*') {
+        const allowed = ur.allowedModules
+          .split(',')
+          .map((m) => m.trim())
+          .filter(Boolean);
+        if (!allowed.includes(moduleKey)) {
+          return {
+            scope: 'own' as const,
+            canView: false,
+            canCreate: false,
+            canEdit: false,
+            canArchive: false,
+            canExport: false,
+            canManage: false,
+          };
+        }
+      }
+      return getModulePermission(db.RolePermissions, session.roleKey, moduleKey);
+    },
+    [db.RolePermissions, db.UsersRoles, session.roleKey, session.email, session.employeeId, isAdmin]
+  );
+
+  const appendAudit = useCallback(
+    (entry: Omit<AuditLogEntry, 'id' | 'timestamp' | 'actorEmail'>) => {
+      if (!authUser) return;
+      const full: AuditLogEntry = {
+        id: uid('aud'),
+        timestamp: nowIso(),
+        actorEmail: session.email,
+        ...entry,
+      };
+      setDb((prev) => ({
+        ...prev,
+        AuditLog: [full, ...prev.AuditLog].slice(0, 500),
+      }));
+      void appendAuditLogToFirestore(full);
+    },
+    [authUser, session.email]
   );
 
   const upsertRecord = useCallback(
     <T extends { id: string; version: number; updatedAt: string; updatedBy: string; isArchived: boolean }>(
       sheet: SheetName,
       record: T
-    ) => {
-      const res = engineRef.current!.upsert(sheet, record, session.email);
-      if (!res.ok) {
-        pushToast('error', `Помилка валідації: ${res.error}`);
+    ): { ok: true; record: T } | { ok: false; error: string } => {
+      const currentList = (dbRef.current[sheet] ?? []) as unknown as Array<Record<string, unknown>>;
+      const existing = currentList.find((r) => String(r.id) === record.id);
+      const nextRecord: T = {
+        ...record,
+        version: existing ? Number(existing.version ?? 0) + 1 : Math.max(1, record.version || 1),
+        updatedAt: nowIso(),
+        updatedBy: session.email,
+      };
+
+      const validation = validateRecord<T>(sheet, nextRecord);
+      if (!validation.ok) {
+        pushToast('error', `Помилка валідації: ${validation.error}`);
+        return { ok: false, error: validation.error };
       }
-      return res;
+
+      // Optimistic state update
+      setDb((prev) => {
+        const list = (prev[sheet] ?? []) as unknown as Array<{ id: string }>;
+        const idx = list.findIndex((item) => item.id === nextRecord.id);
+        const updatedList =
+          idx >= 0
+            ? list.map((item, i) => (i === idx ? nextRecord : item))
+            : [...list, nextRecord];
+        return { ...prev, [sheet]: updatedList };
+      });
+
+      setFirestoreStatus('saving');
+      void upsertFirestoreDoc(sheet, nextRecord as unknown as Record<string, unknown>, session.email)
+        .then(() => {
+          setFirestoreStatus('connected');
+          setLastLoadedAt(nowIso());
+          if (sheet !== 'AuditLog') {
+            appendAudit({
+              entityType: sheet,
+              entityId: nextRecord.id,
+              action: existing
+                ? nextRecord.isArchived && !existing.isArchived
+                  ? 'archive'
+                  : !nextRecord.isArchived && Boolean(existing.isArchived)
+                    ? 'restore'
+                    : 'update'
+                : 'create',
+              beforeJson: existing ? JSON.stringify(existing) : '',
+              afterJson: JSON.stringify(nextRecord),
+            });
+          }
+        })
+        .catch((err) => {
+          setFirestoreStatus('error');
+          pushToast('error', formatWriteError(err));
+        });
+
+      return { ok: true, record: nextRecord };
     },
-    [session.email, pushToast]
+    [session.email, pushToast, appendAudit]
   );
 
   const batchUpsertRecords = useCallback(
     <T extends { id: string; version: number; updatedAt: string; updatedBy: string; isArchived: boolean }>(
       sheet: SheetName,
       records: T[]
-    ) => {
-      const res = engineRef.current!.batchUpsert(sheet, records, session.email);
-      if (!res.ok) {
-        pushToast('error', `Помилка пакетного оновлення: ${res.error}`);
+    ): { ok: true; count: number } | { ok: false; error: string } => {
+      if (records.length === 0) return { ok: true, count: 0 };
+      const currentList = (dbRef.current[sheet] ?? []) as unknown as Array<Record<string, unknown>>;
+      const existingMap = new Map(currentList.map((r) => [String(r.id), r]));
+      const stamped: T[] = [];
+
+      for (const rec of records) {
+        const prev = existingMap.get(rec.id);
+        const nextRec: T = {
+          ...rec,
+          version: prev ? Number(prev.version ?? 0) + 1 : Math.max(1, rec.version || 1),
+          updatedAt: nowIso(),
+          updatedBy: session.email,
+        };
+        const validation = validateRecord<T>(sheet, nextRec);
+        if (!validation.ok) {
+          pushToast('error', `Помилка пакетного оновлення: ${validation.error}`);
+          return { ok: false, error: validation.error };
+        }
+        stamped.push(nextRec);
       }
-      return res;
+
+      setDb((prev) => {
+        const map = new Map<string, unknown>(
+          ((prev[sheet] ?? []) as unknown as Array<{ id: string }>).map((item) => [item.id, item])
+        );
+        for (const item of stamped) {
+          map.set(item.id, item);
+        }
+        return { ...prev, [sheet]: Array.from(map.values()) };
+      });
+
+      setFirestoreStatus('saving');
+      void batchUpsertFirestoreDocs(
+        sheet,
+        stamped as unknown as Array<Record<string, unknown>>,
+        session.email
+      )
+        .then(() => {
+          setFirestoreStatus('connected');
+          setLastLoadedAt(nowIso());
+          if (sheet !== 'AuditLog') {
+            appendAudit({
+              entityType: sheet,
+              entityId: stamped.length === 1 ? stamped[0].id : `batch-${stamped.length}`,
+              action: 'batch_update',
+              beforeJson: '',
+              afterJson: JSON.stringify({ count: stamped.length }),
+            });
+          }
+        })
+        .catch((err) => {
+          setFirestoreStatus('error');
+          pushToast('error', formatWriteError(err));
+        });
+
+      return { ok: true, count: stamped.length };
     },
-    [session.email, pushToast]
+    [session.email, pushToast, appendAudit]
   );
 
   const deleteRecord = useCallback(
-    (sheet: SheetName, id: string) => {
-      const res = engineRef.current!.deleteRecord(sheet, id, session.email);
-      if (!res.ok) {
-        pushToast('error', `Помилка видалення: ${res.error}`);
-      }
-      return res;
+    (sheet: SheetName, id: string): { ok: true } | { ok: false; error: string } => {
+      const currentList = (dbRef.current[sheet] ?? []) as unknown as Array<Record<string, unknown>>;
+      const existing = currentList.find((r) => String(r.id) === id);
+
+      setDb((prev) => ({
+        ...prev,
+        [sheet]: ((prev[sheet] ?? []) as unknown as Array<{ id: string }>).filter((item) => item.id !== id),
+      }));
+
+      setFirestoreStatus('saving');
+      void deleteFirestoreDoc(sheet, id)
+        .then(() => {
+          setFirestoreStatus('connected');
+          setLastLoadedAt(nowIso());
+          if (sheet !== 'AuditLog') {
+            appendAudit({
+              entityType: sheet,
+              entityId: id,
+              action: 'delete',
+              beforeJson: existing ? JSON.stringify(existing) : '',
+              afterJson: '',
+            });
+          }
+        })
+        .catch((err) => {
+          setFirestoreStatus('error');
+          pushToast('error', formatWriteError(err));
+        });
+
+      return { ok: true };
     },
-    [session.email, pushToast]
+    [pushToast, appendAudit]
   );
 
   const batchDeleteRecords = useCallback(
-    (sheet: SheetName, ids: string[]) => {
-      const res = engineRef.current!.batchDelete(sheet, ids, session.email);
-      if (!res.ok) {
-        pushToast('error', `Помилка пакетного видалення: ${res.error}`);
-      }
-      return res;
+    (sheet: SheetName, ids: string[]): { ok: true; count: number } | { ok: false; error: string } => {
+      if (ids.length === 0) return { ok: true, count: 0 };
+      const idSet = new Set(ids);
+
+      setDb((prev) => ({
+        ...prev,
+        [sheet]: ((prev[sheet] ?? []) as unknown as Array<{ id: string }>).filter(
+          (item) => !idSet.has(item.id)
+        ),
+      }));
+
+      setFirestoreStatus('saving');
+      void batchDeleteFirestoreDocs(sheet, ids)
+        .then(() => {
+          setFirestoreStatus('connected');
+          setLastLoadedAt(nowIso());
+          if (sheet !== 'AuditLog') {
+            appendAudit({
+              entityType: sheet,
+              entityId: `batch-del-${ids.length}`,
+              action: 'delete',
+              beforeJson: JSON.stringify({ ids: ids.slice(0, 50) }),
+              afterJson: '',
+            });
+          }
+        })
+        .catch((err) => {
+          setFirestoreStatus('error');
+          pushToast('error', formatWriteError(err));
+        });
+
+      return { ok: true, count: ids.length };
     },
-    [session.email, pushToast]
+    [pushToast, appendAudit]
   );
 
-  const replaceDatabase = useCallback((nextDb: DatabaseState) => {
-    suppressAutoPushRef.current = true;
-    pendingProjectKeysRef.current.clear();
-    if (autoPushTimerRef.current !== null) {
-      window.clearTimeout(autoPushTimerRef.current);
-      autoPushTimerRef.current = null;
-    }
+  const loginWithGoogle = useCallback(async () => {
+    setAuthLoading(true);
     try {
-      engineRef.current!.replaceDatabase(nextDb);
-    } finally {
-      window.setTimeout(() => {
-        suppressAutoPushRef.current = false;
-      }, 200);
-    }
-  }, []);
-
-  const connectGoogleDrive = useCallback(async () => {
-    setGoogleAuthLoading(true);
-    try {
-      const { user, accessToken } = await googleSignIn();
-      setGoogleUser(user);
-      setGoogleToken(accessToken);
-      return { ok: true as const, user, token: accessToken };
+      await signInWithPopup(auth, googleProvider);
+      setActiveRoute('dashboard');
+      return { ok: true as const };
     } catch (err) {
       const message =
         err instanceof Error
@@ -455,42 +583,75 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           : 'Не вдалося виконати вхід через Google. Дозвольте спливаючі вікна та спробуйте ще раз.';
       return { ok: false as const, error: message };
     } finally {
-      setGoogleAuthLoading(false);
+      setAuthLoading(false);
     }
   }, []);
 
-  const clearGoogleSession = useCallback(() => {
-    clearAccessToken();
-    setGoogleUser(null);
-    setGoogleToken(null);
+  const logout = useCallback(async () => {
+    setProfileModalOpen(false);
+    setEmployeeModalId(null);
+    await signOut(auth);
   }, []);
 
-  const disconnectGoogleDrive = useCallback(async () => {
-    await googleSignOut();
-    setGoogleUser(null);
-    setGoogleToken(null);
-    setSettings((prev) => {
-      if (prev.syncMode !== 'google_drive') return prev;
-      const next: AppSettings = { ...prev, syncMode: 'mock' };
-      saveSettings(next);
-      engineRef.current?.updateSettings(next);
-      return next;
-    });
-    pushToast('info', 'Google Drive відключено');
-  }, [pushToast]);
+  const refreshFromDb = useCallback(async () => {
+    if (!authUser) return;
+    setFirestoreStatus('loading');
+    try {
+      const fresh = await fetchDatabaseOnce({ user: authUser, isAdmin, memberEmployeeId });
+      setDb(fresh);
+      setLastLoadedAt(nowIso());
+      setDbError(null);
+      setFirestoreStatus('connected');
+      pushToast('success', 'Дані оновлено з бази Firestore');
+    } catch (err) {
+      setFirestoreStatus('error');
+      const msg = formatWriteError(err);
+      setDbError(msg);
+      pushToast('error', msg);
+    }
+  }, [authUser, isAdmin, memberEmployeeId, pushToast]);
 
-  const syncNow = useCallback(() => engineRef.current!.syncNow(), []);
-  const resolveConflict = useCallback(
-    (conflictId: string, resolution: 'keep_local' | 'accept_remote') =>
-      engineRef.current!.resolveConflict(conflictId, resolution, session.email),
-    [session.email]
-  );
-  const simulateConflict = useCallback(() => engineRef.current!.simulateConflictDemo(), []);
-  const simulateRateLimit = useCallback(() => engineRef.current!.simulateRateLimit(), []);
-  const resetDemoData = useCallback(() => {
-    engineRef.current!.resetAllDemoData();
-    pushToast('success', 'Демо-дані повністю відновлено');
-  }, [pushToast]);
+  const migrateLocalDataToDb = useCallback(async () => {
+    if (!authUser || !isAdmin) return;
+    const legacy = readLegacyLocalCache();
+    if (!legacy) {
+      setHasLocalCacheToMigrate(false);
+      pushToast('warning', 'Локальних даних для перенесення не знайдено');
+      return;
+    }
+    setMigrating(true);
+    setFirestoreStatus('saving');
+    try {
+      const count = await writeFullDatabaseToFirestore(legacy, session.email);
+      setLastLoadedAt(nowIso());
+      setFirestoreStatus('connected');
+      setHasLocalCacheToMigrate(hasLegacyLocalCache());
+      pushToast('success', `Перенесено ${count} записів у базу даних Firestore`);
+    } catch (err) {
+      setFirestoreStatus('error');
+      pushToast('error', formatWriteError(err));
+    } finally {
+      setMigrating(false);
+    }
+  }, [authUser, isAdmin, session.email, pushToast]);
+
+  const seedInitialDataToDb = useCallback(async () => {
+    if (!authUser || !isAdmin) return;
+    setMigrating(true);
+    setFirestoreStatus('saving');
+    try {
+      const seed = createSeedDatabase();
+      const count = await writeFullDatabaseToFirestore(seed, session.email);
+      setLastLoadedAt(nowIso());
+      setFirestoreStatus('connected');
+      pushToast('success', `Заповнено стартові дані (${count} записів) у Firestore`);
+    } catch (err) {
+      setFirestoreStatus('error');
+      pushToast('error', formatWriteError(err));
+    } finally {
+      setMigrating(false);
+    }
+  }, [authUser, isAdmin, session.email, pushToast]);
 
   const getEmployeeName = useCallback(
     (id: string) => {
@@ -516,92 +677,36 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [db.Dictionaries]
   );
 
-  const login = useCallback(async (email: string, password: string) => {
-    const res = await authenticate(email, password);
-    if (!res.ok) return res;
-    setSessionEmpId(res.cred.employeeId);
-    setIsAuthenticated(true);
-    setActiveRoute('dashboard');
-    return { ok: true as const };
-  }, []);
-
-  const setupFirstAdmin = useCallback(async (email: string, password: string) => {
-    const adminEmp =
-      engineRef.current!.getDatabase().Employees.find((e) => e.id === 'emp-01') ??
-      engineRef.current!.getDatabase().Employees[0];
-    const empId = adminEmp?.id ?? 'emp-01';
-    const res = await registerFirstAdmin(empId, email, password);
-    if (!res.ok) return res;
-
-    // Sync chosen admin email into Employees & UsersRoles
-    const rawDb = engineRef.current!.getDatabase();
-    const emp = rawDb.Employees.find((e) => e.id === empId);
-    if (emp && emp.email !== res.cred.email) {
-      engineRef.current!.upsert('Employees', { ...emp, email: res.cred.email }, res.cred.email);
-    }
-    const ur = rawDb.UsersRoles.find((u) => u.employeeId === empId);
-    if (ur && ur.email !== res.cred.email) {
-      engineRef.current!.upsert('UsersRoles', { ...ur, email: res.cred.email }, res.cred.email);
-    }
-
-    setHasCredentials(true);
-    setSessionEmpId(empId);
-    setIsAuthenticated(true);
-    setActiveRoute('dashboard');
-    return { ok: true as const };
-  }, []);
-
-  const logout = useCallback(() => {
-    setIsAuthenticated(false);
-    setProfileModalOpen(false);
-    setEmployeeModalId(null);
-  }, []);
-
-  const updateProfileCredentials = useCallback(
-    async (params: { currentPassword: string; newEmail: string; newPassword?: string }) => {
-      const res = await updateOwnCredentials({
-        employeeId: session.employeeId,
-        currentPassword: params.currentPassword,
-        newEmail: params.newEmail,
-        newPassword: params.newPassword,
-      });
-      if (!res.ok) return res;
-
-      const rawDb = engineRef.current!.getDatabase();
-      const emp = rawDb.Employees.find((e) => e.id === session.employeeId);
-      if (emp && emp.email !== res.cred.email) {
-        engineRef.current!.upsert('Employees', { ...emp, email: res.cred.email }, res.cred.email);
-      }
-      const ur = rawDb.UsersRoles.find((u) => u.employeeId === session.employeeId);
-      if (ur && ur.email !== res.cred.email) {
-        engineRef.current!.upsert('UsersRoles', { ...ur, email: res.cred.email }, res.cred.email);
-      }
-      setDbVersion((v) => v + 1);
-      return { ok: true as const };
-    },
-    [session.employeeId]
-  );
-
   const value: AppContextValue = {
     db,
     settings,
-    syncState,
-    outbox,
     session,
     toasts,
     activeRoute,
     setActiveRoute,
-    isAuthenticated,
-    hasCredentials,
+    authReady,
+    authUser,
+    authLoading,
+    isAuthenticated: Boolean(authUser),
+    isAdmin,
+    isActiveMember,
+    dbLoading,
+    dbEmpty,
+    dbError,
+    firestoreStatus,
+    lastLoadedAt,
+    hasLocalCacheToMigrate,
+    migrating,
     profileModalOpen,
     setProfileModalOpen,
     employeeModalId,
     openEmployeeModal,
     closeEmployeeModal,
-    login,
-    setupFirstAdmin,
+    loginWithGoogle,
     logout,
-    updateProfileCredentials,
+    refreshFromDb,
+    migrateLocalDataToDb,
+    seedInitialDataToDb,
     updateSettings,
     toggleTheme,
     toggleModule,
@@ -610,19 +715,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     batchUpsertRecords,
     deleteRecord,
     batchDeleteRecords,
-    replaceDatabase,
-    googleUser,
-    googleToken,
-    googleAuthChecking,
-    googleAuthLoading,
-    connectGoogleDrive,
-    disconnectGoogleDrive,
-    clearGoogleSession,
-    syncNow,
-    resolveConflict,
-    simulateConflict,
-    simulateRateLimit,
-    resetDemoData,
     pushToast,
     dismissToast,
     getEmployeeName,

@@ -2,9 +2,12 @@ import React, { useMemo, useState } from 'react';
 import {
   ArrowRight,
   Building2,
+  Database,
   Grid,
   List,
   Search,
+  Sparkles,
+  Upload,
   UserMinus,
   Users,
   Palmtree,
@@ -18,7 +21,19 @@ import { LocationDrawer, LocationStatusBadge } from './LocationDrawer';
 import { UnassignedModal, UnassignedRow } from './UnassignedModal';
 
 export function DashboardView() {
-  const { db, session, can, setActiveRoute, getDepartmentLabel } = useApp();
+  const {
+    db,
+    session,
+    can,
+    setActiveRoute,
+    getDepartmentLabel,
+    dbEmpty,
+    isAdmin,
+    hasLocalCacheToMigrate,
+    migrating,
+    migrateLocalDataToDb,
+    seedInitialDataToDb,
+  } = useApp();
   const today = todayIso();
 
   const [locSearch, setLocSearch] = useState('');
@@ -183,6 +198,44 @@ export function DashboardView() {
           </Button>
         </div>
       </div>
+
+      {dbEmpty && isAdmin && (
+        <Card className="p-5 border-indigo-500/30 bg-indigo-500/5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <Database className="h-5 w-5 text-indigo-500 shrink-0 mt-0.5" />
+            <div>
+              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                База даних Firestore порожня
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+                Перенесіть існуючі локальні дані з цього браузера або заповніть базу стартовим набором записів.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {hasLocalCacheToMigrate && (
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={migrating}
+                onClick={() => void migrateLocalDataToDb()}
+              >
+                <Upload className="h-4 w-4" />
+                {migrating ? 'Перенесення...' : 'Перенести локальні дані в БД'}
+              </Button>
+            )}
+            <Button
+              variant={hasLocalCacheToMigrate ? 'secondary' : 'primary'}
+              size="sm"
+              disabled={migrating}
+              onClick={() => void seedInitialDataToDb()}
+            >
+              <Sparkles className="h-4 w-4" />
+              {migrating ? 'Заповнення...' : 'Заповнити стартовими даними'}
+            </Button>
+          </div>
+        </Card>
+      )}
 
       {/* KPI Strip */}
       <div className="grid grid-cols-4 gap-2 sm:gap-3">

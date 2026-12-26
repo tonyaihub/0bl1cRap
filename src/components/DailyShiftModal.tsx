@@ -3,7 +3,7 @@ import { CalendarCheck2, MapPin } from 'lucide-react';
 import { useApp } from '../core/appContext';
 import { DailyLog, Shift } from '../core/types';
 import { Button, Field, Input, Modal, Select } from '../core/ui';
-import { formatDateRu, formatShortName, nowIso, parseCsvIds, todayIso, uid } from '../core/utils';
+import { addDaysIso, formatDateRu, formatShortName, nowIso, parseCsvIds, todayIso, uid } from '../core/utils';
 
 export function DailyShiftModal({
   open,
@@ -12,10 +12,11 @@ export function DailyShiftModal({
   open: boolean;
   onDone: () => void;
 }) {
-  const { db, session, upsertRecord, pushToast } = useApp();
+  const { db, session, upsertRecord, batchUpsertRecords, pushToast } = useApp();
   const today = todayIso();
 
   const [selectedDate, setSelectedDate] = useState<string>(today);
+  const [endDate, setEndDate] = useState<string>('');
   const [selectedActionId, setSelectedActionId] = useState<string>('');
   const [selectedLocationId, setSelectedLocationId] = useState<string>('');
 
@@ -65,6 +66,7 @@ export function DailyShiftModal({
   useEffect(() => {
     if (open) {
       setSelectedDate(today);
+      setEndDate('');
     }
   }, [open, today]);
 
@@ -85,39 +87,61 @@ export function DailyShiftModal({
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedDate) {
-      pushToast('error', 'Оберіть дату');
+      pushToast('error', 'Оберіть дату початку');
       return;
     }
     if (!selectedActionId) {
       pushToast('error', 'Оберіть вид виконуваної дії');
       return;
     }
+    if (endDate && endDate < selectedDate) {
+      pushToast('error', 'Дата закінчення не може бути раніше дати початку');
+      return;
+    }
 
-    const shiftRecord: Shift = existingShift
-      ? {
-          ...existingShift,
-          date: selectedDate,
-          shiftType: selectedActionId,
-          status: 'confirmed',
-          locationId: selectedLocationId,
-        }
-      : {
-          id: uid('sh'),
-          employeeId: session.employeeId,
-          date: selectedDate,
-          shiftType: selectedActionId,
-          plannedHours: 8,
-          actualHours: 0,
-          status: 'confirmed',
-          locationId: selectedLocationId,
-          note: '',
-          version: 1,
-          updatedAt: nowIso(),
-          updatedBy: session.email,
-          isArchived: false,
-        };
+    const dates: string[] = [];
+    const targetEnd = endDate && endDate >= selectedDate ? endDate : selectedDate;
+    let cursor = selectedDate;
+    let guard = 0;
+    while (cursor <= targetEnd && guard < 366) {
+      dates.push(cursor);
+      cursor = addDaysIso(cursor, 1);
+      guard += 1;
+    }
 
-    const res = upsertRecord('Shifts', shiftRecord);
+    const shiftRecords: Shift[] = dates.map((d) => {
+      const existing = db.Shifts.find(
+        (s) => !s.isArchived && s.employeeId === session.employeeId && s.date === d
+      );
+      return existing
+        ? {
+            ...existing,
+            date: d,
+            shiftType: selectedActionId,
+            status: 'confirmed',
+            locationId: selectedLocationId,
+          }
+        : {
+            id: uid('sh'),
+            employeeId: session.employeeId,
+            date: d,
+            shiftType: selectedActionId,
+            plannedHours: 8,
+            actualHours: 0,
+            status: 'confirmed',
+            locationId: selectedLocationId,
+            note: '',
+            version: 1,
+            updatedAt: nowIso(),
+            updatedBy: session.email,
+            isArchived: false,
+          };
+    });
+
+    const res =
+      shiftRecords.length === 1
+        ? upsertRecord('Shifts', shiftRecords[0])
+        : batchUpsertRecords('Shifts', shiftRecords);
     if (!res.ok) return;
 
     if (selectedLocationId) {
@@ -127,34 +151,48 @@ export function DailyShiftModal({
         db.Actions.find((a) => !a.isArchived);
 
       if (chosenAction) {
-        const logRecord: DailyLog = existingLog
-          ? {
-              ...existingLog,
-              date: selectedDate,
-              locationId: selectedLocationId,
-              actionId: chosenAction.id,
-            }
-          : {
-              id: uid('dl'),
-              date: selectedDate,
-              employeeId: session.employeeId,
-              locationId: selectedLocationId,
-              actionId: chosenAction.id,
-              startTime: '09:00',
-              endTime: '17:00',
-              hours: 8,
-              status: 'in_progress',
-              comment: '',
-              version: 1,
-              updatedAt: nowIso(),
-              updatedBy: session.email,
-              isArchived: false,
-            };
-        upsertRecord('DailyLogs', logRecord);
+        const logRecords: DailyLog[] = dates.map((d) => {
+          const existing = db.DailyLogs.find(
+            (dl) => !dl.isArchived && dl.employeeId === session.employeeId && dl.date === d
+          );
+          return existing
+            ? {
+                ...existing,
+                date: d,
+                locationId: selectedLocationId,
+                actionId: chosenAction.id,
+              }
+            : {
+                id: uid('dl'),
+                date: d,
+                employeeId: session.employeeId,
+                locationId: selectedLocationId,
+                actionId: chosenAction.id,
+                startTime: '09:00',
+                endTime: '17:00',
+                hours: 8,
+                status: 'in_progress',
+                comment: '',
+                version: 1,
+                updatedAt: nowIso(),
+                updatedBy: session.email,
+                isArchived: false,
+              };
+        });
+        if (logRecords.length === 1) {
+          upsertRecord('DailyLogs', logRecords[0]);
+        } else {
+          batchUpsertRecords('DailyLogs', logRecords);
+        }
       }
     }
 
-    pushToast('success', `Зайнятість на ${formatDateRu(selectedDate)} збережено`);
+    pushToast(
+      'success',
+      dates.length === 1
+        ? `Зайнятість на ${formatDateRu(selectedDate)} збережено`
+        : `Зайнятість з ${formatDateRu(selectedDate)} по ${formatDateRu(targetEnd)} збережено (${dates.length} дн.)`
+    );
     onDone();
   };
 
@@ -176,14 +214,30 @@ export function DailyShiftModal({
           </span>
         </div>
 
-        <Field label="Дата" required>
-          <Input
-            type="date"
-            value={selectedDate}
-            onChange={(e) => setSelectedDate(e.target.value)}
-            required
-          />
-        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Дата початку" required>
+            <Input
+              type="date"
+              value={selectedDate}
+              onChange={(e) => {
+                const next = e.target.value;
+                setSelectedDate(next);
+                if (endDate && next && endDate < next) {
+                  setEndDate('');
+                }
+              }}
+              required
+            />
+          </Field>
+          <Field label="Дата закінчення">
+            <Input
+              type="date"
+              min={selectedDate || undefined}
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+            />
+          </Field>
+        </div>
 
         <Field label="Локація">
           <div className="relative">
@@ -193,7 +247,7 @@ export function DailyShiftModal({
               onChange={(e) => setSelectedLocationId(e.target.value)}
               className="pl-9"
             >
-              <option value="">Без локації</option>
+              <option value="">Не вказувати</option>
               {availableLocations.map((loc) => (
                 <option key={loc.id} value={loc.id}>
                   {loc.name}
