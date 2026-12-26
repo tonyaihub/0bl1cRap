@@ -954,7 +954,7 @@ function UsersRolesTab({
                   />
                 </Field>
               </div>
-              <Field label="Код / Табельний №">
+              <Field label="id">
                 <Input
                   value={empForm.code ?? ''}
                   onChange={(e) => setEmpForm({ ...empForm, code: e.target.value })}
