@@ -123,7 +123,7 @@ export function SettingsView() {
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Вставте посилання на розгорнутий Web App. Скрипт створює папку на Google Диску та таблицю з
-              п'ятьма аркушами.
+              п'ятьма вкладками.
             </p>
           </div>
         </div>
@@ -183,7 +183,7 @@ export function SettingsView() {
 
         <div>
           <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-            Таблиці (5)
+            Вкладки (5)
           </h3>
           <ul className="mt-2 divide-y divide-slate-200 dark:divide-slate-800 rounded-lg border border-slate-200 dark:border-slate-800">
             {APPS_SCRIPT_TABLES.map((table) => (
@@ -208,7 +208,7 @@ export function SettingsView() {
         <div>
           <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">Менеджер модулів</h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Кожен бізнес-модуль ізольований та прив'язаний до свого аркуша. Вимкнення не порушує інші розділи.
+            Кожен бізнес-модуль ізольований та прив'язаний до своєї вкладки. Вимкнення не порушує інші розділи.
           </p>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
