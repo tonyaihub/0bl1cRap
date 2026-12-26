@@ -91,10 +91,7 @@ export function SettingsView() {
 
         <Card className="p-5 flex items-center justify-between gap-4">
           <div>
-            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Мова інтерфейсу (i18n)</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Українська (основна), Російська та Англійська
-            </p>
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Мова інтерфейсу</h3>
           </div>
           <Select
             value={settings.locale}
