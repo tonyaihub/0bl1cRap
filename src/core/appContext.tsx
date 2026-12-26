@@ -43,6 +43,8 @@ import {
   writeFullDatabaseToFirestore,
 } from '../services/firebase/firestoreService';
 import {
+  DriveSyncOptions,
+  employeeSheetId,
   removeRecordFromDrive,
   removeRecordsFromDrive,
   syncRecordToDrive,
@@ -146,6 +148,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     dbRef.current = db;
   }, [db]);
+
+  const driveSyncOptions = useMemo<DriveSyncOptions>(
+    () => ({
+      departmentLabel: (departmentId: string) =>
+        dbRef.current.Dictionaries.find((d) => d.id === departmentId)?.label ?? '',
+    }),
+    []
+  );
 
   useEffect(() => {
     applyThemeToDom(settings.theme);
@@ -427,7 +437,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setFirestoreStatus('saving');
       void upsertFirestoreDoc(sheet, nextRecord as unknown as Record<string, unknown>, session.email)
         .then(() => {
-          void syncRecordToDrive(settings, sheet, nextRecord as unknown as Record<string, unknown>);
+          void syncRecordToDrive(
+            settings,
+            sheet,
+            nextRecord as unknown as Record<string, unknown>,
+            driveSyncOptions
+          );
           setFirestoreStatus('connected');
           setLastLoadedAt(nowIso());
           if (sheet !== 'AuditLog') {
@@ -453,7 +468,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       return { ok: true, record: nextRecord };
     },
-    [session.email, pushToast, appendAudit, settings]
+    [session.email, pushToast, appendAudit, settings, driveSyncOptions]
   );
 
   const batchUpsertRecords = useCallback(
@@ -499,7 +514,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         session.email
       )
         .then(() => {
-          void syncRecordsToDrive(settings, sheet, stamped as unknown as Array<Record<string, unknown>>);
+          void syncRecordsToDrive(
+            settings,
+            sheet,
+            stamped as unknown as Array<Record<string, unknown>>,
+            driveSyncOptions
+          );
           setFirestoreStatus('connected');
           setLastLoadedAt(nowIso());
           if (sheet !== 'AuditLog') {
@@ -519,13 +539,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       return { ok: true, count: stamped.length };
     },
-    [session.email, pushToast, appendAudit, settings]
+    [session.email, pushToast, appendAudit, settings, driveSyncOptions]
   );
 
   const deleteRecord = useCallback(
     (sheet: SheetName, id: string): { ok: true } | { ok: false; error: string } => {
       const currentList = (dbRef.current[sheet] ?? []) as unknown as Array<Record<string, unknown>>;
       const existing = currentList.find((r) => String(r.id) === id);
+      const driveId = sheet === 'Employees' && existing ? employeeSheetId(existing) : id;
 
       setDb((prev) => ({
         ...prev,
@@ -535,7 +556,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setFirestoreStatus('saving');
       void deleteFirestoreDoc(sheet, id)
         .then(() => {
-          void removeRecordFromDrive(settings, sheet, id);
+          void removeRecordFromDrive(settings, sheet, driveId);
           setFirestoreStatus('connected');
           setLastLoadedAt(nowIso());
           if (sheet !== 'AuditLog') {
@@ -562,6 +583,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     (sheet: SheetName, ids: string[]): { ok: true; count: number } | { ok: false; error: string } => {
       if (ids.length === 0) return { ok: true, count: 0 };
       const idSet = new Set(ids);
+      const currentList = (dbRef.current[sheet] ?? []) as unknown as Array<Record<string, unknown>>;
+      const driveIds =
+        sheet === 'Employees'
+          ? ids.map((id) => {
+              const rec = currentList.find((r) => String(r.id) === id);
+              return rec ? employeeSheetId(rec) : id;
+            })
+          : ids;
 
       setDb((prev) => ({
         ...prev,
@@ -573,7 +602,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setFirestoreStatus('saving');
       void batchDeleteFirestoreDocs(sheet, ids)
         .then(() => {
-          void removeRecordsFromDrive(settings, sheet, ids);
+          void removeRecordsFromDrive(settings, sheet, driveIds);
           setFirestoreStatus('connected');
           setLastLoadedAt(nowIso());
           if (sheet !== 'AuditLog') {
@@ -685,18 +714,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return emp ? formatShortName(emp.fullName) : '—';
     },
     [db.Employees]
-  );
-  const getEmployeeFullName = useCallback(
-    (id: string) => db.Employees.find((e) => e.id === id)?.fullName ?? '—',
-    [db.Employees]
-  );
-  const getLocationName = useCallback(
-    (id: string) => db.Locations.find((l) => l.id === id)?.name ?? '—',
-    [db.Locations]
-  );
-  const getActionName = useCallback(
-    (id: string) => db.Actions.find((a) => a.id === id)?.name ?? '—',
-    [db.Actions]
   );
   const getDepartmentLabel = useCallback(
     (id: string) => db.Dictionaries.find((d) => d.id === id)?.label ?? '—',
