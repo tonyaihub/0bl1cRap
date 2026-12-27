@@ -176,7 +176,7 @@ export function DashboardView() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-2 sm:items-end">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
             Дашборд
           </h1>
           <p className="mt-1 hidden text-xs text-slate-500 dark:text-slate-400 sm:block sm:text-sm">
@@ -232,36 +232,36 @@ export function DashboardView() {
       <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 sm:gap-2">
         <Card className="px-2.5 py-2 sm:py-2.5" onClick={() => setActiveRoute('employees')}>
           <div className="flex items-center justify-between gap-1.5">
-            <span className="truncate text-[11px] text-slate-500 dark:text-slate-400 sm:text-xs">Усього</span>
+            <span className="truncate text-xs text-slate-500 dark:text-slate-400 sm:text-sm">Усього</span>
             <span className="flex shrink-0 items-center gap-1.5">
-              <span className="text-lg leading-none font-bold tabular-nums text-slate-900 dark:text-slate-100 sm:text-xl">{kpis.total}</span>
+              <span className="text-xl leading-none font-bold tabular-nums text-slate-900 dark:text-slate-100 sm:text-2xl">{kpis.total}</span>
               <Users className="h-4 w-4 shrink-0 text-slate-400 sm:h-3.5 sm:w-3.5" />
             </span>
           </div>
         </Card>
         <Card className="px-2.5 py-2 sm:py-2.5" onClick={() => setActiveRoute('employees')}>
           <div className="flex items-center justify-between gap-1.5">
-            <span className="truncate text-[11px] text-slate-500 dark:text-slate-400 sm:text-xs">Активні</span>
+            <span className="truncate text-xs text-slate-500 dark:text-slate-400 sm:text-sm">Задіяно</span>
             <span className="flex shrink-0 items-center gap-1.5">
-              <span className="text-lg leading-none font-bold tabular-nums text-emerald-600 dark:text-emerald-400 sm:text-xl">{kpis.active}</span>
+              <span className="text-xl leading-none font-bold tabular-nums text-emerald-600 dark:text-emerald-400 sm:text-2xl">{kpis.active}</span>
               <Building2 className="h-4 w-4 shrink-0 text-emerald-500 sm:h-3.5 sm:w-3.5" />
             </span>
           </div>
         </Card>
         <Card className="px-2.5 py-2 sm:py-2.5" onClick={() => setActiveRoute('shifts')}>
           <div className="flex items-center justify-between gap-1.5">
-            <span className="truncate text-[11px] text-slate-500 dark:text-slate-400 sm:text-xs">Відсутні</span>
+            <span className="truncate text-xs text-slate-500 dark:text-slate-400 sm:text-sm">Відсутні</span>
             <span className="flex shrink-0 items-center gap-1.5">
-              <span className="text-lg leading-none font-bold tabular-nums text-amber-600 dark:text-amber-400 sm:text-xl">{kpis.absent}</span>
+              <span className="text-xl leading-none font-bold tabular-nums text-amber-600 dark:text-amber-400 sm:text-2xl">{kpis.absent}</span>
               <UserMinus className="h-4 w-4 shrink-0 text-amber-500 sm:h-3.5 sm:w-3.5" />
             </span>
           </div>
         </Card>
         <Card className="px-2.5 py-2 sm:py-2.5" onClick={() => setActiveRoute('vacations')}>
           <div className="flex items-center justify-between gap-1.5">
-            <span className="truncate text-[11px] text-slate-500 dark:text-slate-400 sm:text-xs">У відпустці</span>
+            <span className="truncate text-xs text-slate-500 dark:text-slate-400 sm:text-sm">У відпустці</span>
             <span className="flex shrink-0 items-center gap-1.5">
-              <span className="text-lg leading-none font-bold tabular-nums text-emerald-600 dark:text-emerald-400 sm:text-xl">{kpis.activeVacations}</span>
+              <span className="text-xl leading-none font-bold tabular-nums text-emerald-600 dark:text-emerald-400 sm:text-2xl">{kpis.activeVacations}</span>
               <Palmtree className="h-4 w-4 shrink-0 text-emerald-500 sm:h-3.5 sm:w-3.5" />
             </span>
           </div>
@@ -272,7 +272,7 @@ export function DashboardView() {
       <section className="space-y-1.5 sm:space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 sm:text-base">Локації</h2>
+            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 sm:text-lg">Локації</h2>
             <p className="hidden text-xs text-slate-500 dark:text-slate-400 sm:block">
               Натисніть на картку об'єкта, щоб побачити співробітників і періоди участі
             </p>
@@ -328,17 +328,17 @@ export function DashboardView() {
 
                   <div className="mt-1.5 flex items-center justify-between border-t border-slate-100 dark:border-slate-800/90 pt-1.5 sm:mt-2.5 sm:pt-2.5">
                     <div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400 sm:text-[11px]">
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 sm:text-xs">
                         Залучено сьогодні
                       </div>
-                      <div className="mt-0.5 text-base font-bold tabular-nums text-slate-900 dark:text-slate-100 sm:text-lg">
+                      <div className="mt-0.5 text-lg font-bold tabular-nums text-slate-900 dark:text-slate-100 sm:text-xl">
                         {st.names.length} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">ос.</span>
                       </div>
                     </div>
                     {st.names.length > 0 ? (
                       <AvatarStack names={st.names} max={3} />
                     ) : (
-                      <span className="text-xs text-slate-400 dark:text-slate-500">Немає залучених</span>
+                      <span className="text-sm text-slate-400 dark:text-slate-500">Немає залучених</span>
                     )}
                   </div>
                 </Card>
@@ -395,10 +395,10 @@ export function DashboardView() {
               <UserMinus className="h-4 w-4 sm:h-5 sm:w-5" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 sm:text-base">
+              <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 sm:text-lg">
                 Незалучені співробітники
               </h2>
-              <p className="mt-0.5 text-[11px] leading-snug text-slate-500 dark:text-slate-400 sm:mt-1 sm:text-sm">
+              <p className="mt-0.5 text-xs leading-snug text-slate-500 dark:text-slate-400 sm:mt-1 sm:text-base">
                 Без активних призначень та відміток за{' '}
                 <span className="tabular-nums font-medium text-slate-700 dark:text-slate-300">
                   {formatDateRu(unassignedDate)}
