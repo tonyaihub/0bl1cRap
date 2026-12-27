@@ -17,6 +17,7 @@ import { canAccessEmployeeByScope } from '../../core/permissions';
 import { AvatarStack, Button, Card, Input } from '../../core/ui';
 import { cn, formatDateRu, formatShortName, todayIso } from '../../core/utils';
 import { LocationDrawer, LocationStatusDot } from './LocationDrawer';
+import { DailyShiftModal } from '../../components/DailyShiftModal';
 import { UnassignedModal, UnassignedRow } from './UnassignedModal';
 
 export function DashboardView() {
@@ -39,6 +40,7 @@ export function DashboardView() {
   const [selectedLocId, setSelectedLocId] = useState<string | null>(null);
   const [unassignedDate, setUnassignedDate] = useState(today);
   const [unassignedOpen, setUnassignedOpen] = useState(false);
+  const [dailyShiftOpen, setDailyShiftOpen] = useState(false);
 
   const allLocIds = useMemo(() => db.Locations.map((l) => l.id), [db.Locations]);
   const empScope = can('Employees').scope;
@@ -195,7 +197,7 @@ export function DashboardView() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="primary" size="sm" className="h-11 sm:h-10" onClick={() => setActiveRoute('checkin')}>
+          <Button variant="primary" size="sm" className="h-11 sm:h-10" onClick={() => setDailyShiftOpen(true)}>
             <Plus className="h-4 w-4" />
             Відмітитись
           </Button>
@@ -456,6 +458,7 @@ export function DashboardView() {
         targetDate={unassignedDate}
         rows={unassignedData.rows}
       />
+      <DailyShiftModal open={dailyShiftOpen} onDone={() => setDailyShiftOpen(false)} />
     </div>
   );
 }
