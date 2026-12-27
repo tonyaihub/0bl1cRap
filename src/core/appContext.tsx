@@ -84,6 +84,7 @@ interface AppContextValue {
   openEmployeeShifts: (employeeId: string) => void;
   clearFocusedShiftEmployee: () => void;
   loginWithGoogle: () => Promise<{ ok: true } | { ok: false; error: string }>;
+  loginAsTest: () => Promise<{ ok: true } | { ok: false; error: string }>;
   logout: () => Promise<void>;
   refreshFromDb: () => Promise<void>;
   migrateLocalDataToDb: () => Promise<void>;
@@ -129,6 +130,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const dbRef = useRef<DatabaseState>(db);
   const [authReady, setAuthReady] = useState(false);
   const [authUser, setAuthUser] = useState<User | null>(null);
+  const [testMode, setTestMode] = useState(false);
+  const testModeRef = useRef(false);
   const [authLoading, setAuthLoading] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isActiveMember, setIsActiveMember] = useState(false);
@@ -223,6 +226,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // Firebase Auth listener
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (testModeRef.current) return;
       setAuthUser(user);
       setDbError(null);
       if (!user) {
@@ -256,6 +260,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // Live Firestore subscriptions scoped to current authenticated user
   useEffect(() => {
+    if (testMode) return;
     if (!authReady || !authUser) return;
     setDbLoading(true);
     setFirestoreStatus('loading');
@@ -450,6 +455,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return { ...prev, [sheet]: updatedList };
       });
 
+      if (testMode) {
+        setFirestoreStatus('connected');
+        return { ok: true, record: nextRecord };
+      }
+
       setFirestoreStatus('saving');
       void upsertFirestoreDoc(sheet, nextRecord as unknown as Record<string, unknown>, session.email)
         .then(() => {
@@ -484,7 +494,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       return { ok: true, record: nextRecord };
     },
-    [session.email, pushToast, appendAudit, settings, driveSyncOptions]
+    [session.email, pushToast, appendAudit, settings, driveSyncOptions, testMode]
   );
 
   const batchUpsertRecords = useCallback(
@@ -523,6 +533,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return { ...prev, [sheet]: Array.from(map.values()) };
       });
 
+      if (testMode) {
+        setFirestoreStatus('connected');
+        return { ok: true, count: stamped.length };
+      }
+
       setFirestoreStatus('saving');
       void batchUpsertFirestoreDocs(
         sheet,
@@ -555,7 +570,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       return { ok: true, count: stamped.length };
     },
-    [session.email, pushToast, appendAudit, settings, driveSyncOptions]
+    [session.email, pushToast, appendAudit, settings, driveSyncOptions, testMode]
   );
 
   const deleteRecord = useCallback(
@@ -568,6 +583,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ...prev,
         [sheet]: ((prev[sheet] ?? []) as unknown as Array<{ id: string }>).filter((item) => item.id !== id),
       }));
+
+      if (testMode) {
+        setFirestoreStatus('connected');
+        return { ok: true };
+      }
 
       setFirestoreStatus('saving');
       void deleteFirestoreDoc(sheet, id)
@@ -592,7 +612,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       return { ok: true };
     },
-    [pushToast, appendAudit, settings]
+    [pushToast, appendAudit, settings, testMode]
   );
 
   const batchDeleteRecords = useCallback(
@@ -614,6 +634,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           (item) => !idSet.has(item.id)
         ),
       }));
+
+      if (testMode) {
+        setFirestoreStatus('connected');
+        return { ok: true, count: ids.length };
+      }
 
       setFirestoreStatus('saving');
       void batchDeleteFirestoreDocs(sheet, ids)
@@ -638,7 +663,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       return { ok: true, count: ids.length };
     },
-    [pushToast, appendAudit, settings]
+         [pushToast, appendAudit, settings, testMode]
   );
 
   const loginWithGoogle = useCallback(async () => {
@@ -658,13 +683,68 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const loginAsTest = useCallback(async () => {
+    setAuthLoading(true);
+    try {
+      testModeRef.current = true;
+      setTestMode(true);
+      const mockUser = {
+        uid: 'test-uid',
+        email: 'test@sy5.com',
+        displayName: 'Тестовий',
+        emailVerified: true,
+        isAnonymous: false,
+        providerData: [],
+        metadata: {},
+        refreshToken: '',
+        tenantId: null,
+        delete: async () => {},
+        getIdToken: async () => '',
+        getIdTokenResult: async () => ({ token: '', expirationTime: '', issuedAtTime: '', signInProvider: null, claims: {} }),
+        reload: async () => {},
+        toJSON: () => ({}),
+      } as unknown as User;
+      setAuthUser(mockUser);
+      setIsAdmin(true);
+      setIsActiveMember(true);
+      setMemberEmployeeId('emp-test');
+      setDb(createSeedDatabase());
+      setDbLoading(false);
+      setDbError(null);
+      setFirestoreStatus('connected');
+      setLastLoadedAt(nowIso());
+      setAuthReady(true);
+      setActiveRoute('dashboard');
+      return { ok: true as const };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Не вдалося увійти в тестовий режим.';
+      return { ok: false as const, error: message };
+    } finally {
+      setAuthLoading(false);
+    }
+  }, []);
+
   const logout = useCallback(async () => {
     setProfileModalOpen(false);
     setEmployeeModalId(null);
+    if (testModeRef.current) {
+      testModeRef.current = false;
+      setTestMode(false);
+      setAuthUser(null);
+      setIsAdmin(false);
+      setIsActiveMember(false);
+      setMemberEmployeeId(null);
+      setDb(emptyDatabaseState());
+      setAuthReady(true);
+      setDbLoading(false);
+      setFirestoreStatus('connected');
+      return;
+    }
     await signOut(auth);
   }, []);
 
   const refreshFromDb = useCallback(async () => {
+    if (testMode) return;
     if (!authUser) return;
     setFirestoreStatus('loading');
     try {
@@ -680,9 +760,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setDbError(msg);
       pushToast('error', msg);
     }
-  }, [authUser, isAdmin, memberEmployeeId, pushToast]);
+  }, [authUser, isAdmin, memberEmployeeId, pushToast, testMode]);
 
   const migrateLocalDataToDb = useCallback(async () => {
+    if (testMode) return;
     if (!authUser || !isAdmin) return;
     const legacy = readLegacyLocalCache();
     if (!legacy) {
@@ -707,6 +788,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [authUser, isAdmin, session.email, pushToast]);
 
   const seedInitialDataToDb = useCallback(async () => {
+    if (testMode) return;
     if (!authUser || !isAdmin) return;
     setMigrating(true);
     setFirestoreStatus('saving');
@@ -777,6 +859,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     openEmployeeShifts,
     clearFocusedShiftEmployee,
     loginWithGoogle,
+    loginAsTest,
     logout,
     refreshFromDb,
     migrateLocalDataToDb,
