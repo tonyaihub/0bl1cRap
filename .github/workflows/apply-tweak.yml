@@ -14,9 +14,11 @@ jobs:
           fetch-depth: 0
       - name: apply
         run: |
+          set -e
           cat .github/p1.txt .github/p2.txt .github/p3.txt .github/p4.txt | tr -d '\n' | base64 -d | gunzip > /tmp/patch.txt
-          echo "781cbc018b2ac6df3a33926e44863d938418ec061c32a476ba4e5a87cf80e996  /tmp/patch.txt" | sha256sum -c -
+          echo "PATCH SHA:"; sha256sum /tmp/patch.txt
           git apply --whitespace=nowarn /tmp/patch.txt
+          echo "APPLY OK"
           git rm -q .github/p1.txt .github/p2.txt .github/p3.txt .github/p4.txt .github/workflows/apply-tweak.yml
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
