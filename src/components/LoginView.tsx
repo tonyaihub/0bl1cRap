@@ -4,12 +4,20 @@ import { useApp } from '../core/appContext';
 import { Button, Card } from '../core/ui';
 
 export function LoginView() {
-  const { loginWithGoogle, authLoading, settings, toggleTheme } = useApp();
+  const { loginWithGoogle, loginAsTest, authLoading, settings, toggleTheme } = useApp();
   const [error, setError] = useState('');
 
   const handleGoogleLogin = async () => {
     setError('');
     const res = await loginWithGoogle();
+    if (!res.ok) {
+      setError(res.error);
+    }
+  };
+
+  const handleTestLogin = async () => {
+    setError('');
+    const res = await loginAsTest();
     if (!res.ok) {
       setError(res.error);
     }
@@ -63,11 +71,21 @@ export function LoginView() {
             variant="primary"
             size="lg"
             className="w-full"
-            disabled={authLoading}
-            onClick={() => void handleGoogleLogin()}
+            disabled={true}
           >
             <LogIn className="h-5 w-5" />
-            {authLoading ? 'Авторизація...' : 'Увійти через Google'}
+            Увійти через Google (вимкнено)
+          </Button>
+
+          <Button
+            type="button"
+            variant="secondary"
+            size="lg"
+            className="w-full"
+            disabled={authLoading}
+            onClick={() => void handleTestLogin()}
+          >
+            {authLoading ? 'Авторизація...' : 'Затестити'}
           </Button>
 
           <div className="flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-950/40 dark:text-slate-400">

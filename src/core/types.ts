@@ -87,6 +87,8 @@ export interface Asset extends BaseEntity {
   assetName: string;
   category: string;
   serialNumber: string;
+  quantity?: number;
+  unit?: AssetUnit;
   assignedAt: string;
   returnedAt: string;
   condition: AssetCondition;
