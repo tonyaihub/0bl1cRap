@@ -342,13 +342,8 @@ export function DashboardView() {
 
                   {st.names.length > 0 ? (
                     <div className="mt-1.5 flex items-center justify-between border-t border-slate-100 dark:border-slate-800/90 pt-1.5 sm:mt-2.5 sm:pt-2.5">
-                      <div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 sm:text-xs">
-                          Залучено сьогодні
-                        </div>
-                        <div className="mt-0.5 text-lg font-bold tabular-nums text-slate-900 dark:text-slate-100 sm:text-xl">
-                          {st.names.length} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">ос.</span>
-                        </div>
+                      <div className="text-sm font-semibold tabular-nums text-slate-900 dark:text-slate-100 sm:text-base">
+                        Задіяно: {st.names.length} ос.
                       </div>
                       <AvatarStack names={st.names} max={3} />
                     </div>
