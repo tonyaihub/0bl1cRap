@@ -172,9 +172,9 @@ export function DashboardView() {
   );
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-4 sm:space-y-5">
       {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
             Дашборд
@@ -229,50 +229,50 @@ export function DashboardView() {
       )}
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
-        <Card className="px-3.5 py-3 sm:py-2.5" onClick={() => setActiveRoute('employees')}>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-2.5">
+        <Card className="px-3 py-2.5 sm:py-2" onClick={() => setActiveRoute('employees')}>
           <div className="flex items-center justify-between gap-1 text-xs text-slate-500 dark:text-slate-400">
             <span className="truncate">Усього</span>
             <Users className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5 text-slate-400" />
           </div>
-          <div className="mt-1 text-2xl sm:mt-0.5 sm:text-xl font-bold leading-tight tabular-nums text-slate-900 dark:text-slate-100">
+          <div className="mt-1 text-xl leading-tight font-bold tabular-nums text-slate-900 dark:text-slate-100">
             {kpis.total}
           </div>
         </Card>
-        <Card className="px-3.5 py-3 sm:py-2.5" onClick={() => setActiveRoute('employees')}>
+        <Card className="px-3 py-2.5 sm:py-2" onClick={() => setActiveRoute('employees')}>
           <div className="flex items-center justify-between gap-1 text-xs text-slate-500 dark:text-slate-400">
             <span className="truncate">Активні</span>
             <Building2 className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5 text-emerald-500" />
           </div>
-          <div className="mt-1 text-2xl sm:mt-0.5 sm:text-xl font-bold leading-tight tabular-nums text-emerald-600 dark:text-emerald-400">
+          <div className="mt-1 text-xl leading-tight font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
             {kpis.active}
           </div>
         </Card>
-        <Card className="px-3.5 py-3 sm:py-2.5" onClick={() => setActiveRoute('shifts')}>
+        <Card className="px-3 py-2.5 sm:py-2" onClick={() => setActiveRoute('shifts')}>
           <div className="flex items-center justify-between gap-1 text-xs text-slate-500 dark:text-slate-400">
             <span className="truncate">Відсутні</span>
             <UserMinus className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5 text-amber-500" />
           </div>
-          <div className="mt-1 text-2xl sm:mt-0.5 sm:text-xl font-bold leading-tight tabular-nums text-amber-600 dark:text-amber-400">
+          <div className="mt-1 text-xl leading-tight font-bold tabular-nums text-amber-600 dark:text-amber-400">
             {kpis.absent}
           </div>
         </Card>
-        <Card className="px-3.5 py-3 sm:py-2.5" onClick={() => setActiveRoute('vacations')}>
+        <Card className="px-3 py-2.5 sm:py-2" onClick={() => setActiveRoute('vacations')}>
           <div className="flex items-center justify-between gap-1 text-xs text-slate-500 dark:text-slate-400">
             <span className="truncate">У відпустці</span>
             <Palmtree className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5 text-emerald-500" />
           </div>
-          <div className="mt-1 text-2xl sm:mt-0.5 sm:text-xl font-bold leading-tight tabular-nums text-emerald-600 dark:text-emerald-400">
+          <div className="mt-1 text-xl leading-tight font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
             {kpis.activeVacations}
           </div>
         </Card>
       </div>
 
       {/* Locations Interactive Block (Section 10) */}
-      <section className="space-y-4">
+      <section className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">Локації</h2>
+            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">Локації</h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Натисніть на картку об'єкта, щоб побачити співробітників і періоди участі
             </p>
@@ -311,14 +311,14 @@ export function DashboardView() {
 
         {/* Cards Grid / List */}
         {locView === 'grid' ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5 sm:gap-3">
             {filteredLocations.map((loc) => {
               const st = locationStats.get(loc.id) ?? { empIds: new Set(), names: [] };
               return (
                 <Card
                   key={loc.id}
                   onClick={() => setSelectedLocId(loc.id)}
-                  className="flex flex-col justify-between p-4 sm:p-5"
+                  className="flex flex-col justify-between p-3 sm:p-4"
                 >
                   <div>
                     <h3 className="flex items-start gap-2 min-w-0 text-base font-bold text-slate-900 dark:text-slate-100">
@@ -327,7 +327,7 @@ export function DashboardView() {
                     </h3>
                   </div>
 
-                  <div className="mt-5 flex items-center justify-between border-t border-slate-100 dark:border-slate-800/90 pt-3.5">
+                  <div className="mt-2.5 flex items-center justify-between border-t border-slate-100 dark:border-slate-800/90 pt-2.5">
                     <div>
                       <div className="text-[11px] text-slate-500 dark:text-slate-400">
                         Залучено сьогодні
@@ -389,11 +389,11 @@ export function DashboardView() {
       <section>
         <Card
           onClick={() => setUnassignedOpen(true)}
-          className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6"
+          className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4"
         >
-          <div className="flex items-start gap-4">
-            <div className="rounded-xl border border-amber-500/25 bg-amber-500/15 p-3 text-amber-600 dark:text-amber-400">
-              <UserMinus className="h-6 w-6" />
+          <div className="flex items-start gap-3">
+            <div className="rounded-xl border border-amber-500/25 bg-amber-500/15 p-2.5 text-amber-600 dark:text-amber-400">
+              <UserMinus className="h-5 w-5" />
             </div>
             <div>
               <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
@@ -427,7 +427,7 @@ export function DashboardView() {
               aria-label="Дата для розрахунку незалучених"
             />
             <div className="flex flex-1 items-center justify-between gap-3 sm:flex-none sm:justify-start">
-              <span className="text-2xl font-bold tabular-nums text-amber-600 dark:text-amber-400">
+              <span className="text-xl font-bold tabular-nums text-amber-600 dark:text-amber-400">
                 {unassignedData.rows.length}
               </span>
               <Button variant="primary" size="sm" onClick={() => setUnassignedOpen(true)}>

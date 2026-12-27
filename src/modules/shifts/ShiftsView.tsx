@@ -25,12 +25,6 @@ function diffDaysInclusive(startIso: string, endIso: string): number {
   return diff >= 0 ? diff + 1 : 0;
 }
 
-function formatShortDateRu(iso: string): string {
-  const parts = iso.slice(0, 10).split('-');
-  if (parts.length !== 3) return iso;
-  return `${parts[2]}.${parts[1]}`;
-}
-
 function getMonthShortRu(year: number, monthIdx: number): string {
   const d = new Date(year, monthIdx, 1);
   return d.toLocaleDateString('uk-UA', { month: 'short' }).replace('.', '');
@@ -495,7 +489,7 @@ export function ShiftsView() {
       {/* Calendar Card */}
       <Card className="overflow-hidden">
         {/* Toolbar matching VacationsView */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 px-2.5 py-2 sm:gap-3 sm:px-4 sm:py-3">
           <div className="flex items-center gap-2">
             <Button
               variant="secondary"
@@ -554,7 +548,7 @@ export function ShiftsView() {
                 <tr>
                   <th
                     ref={stickyHeaderRef}
-                    className="sticky left-0 z-20 min-w-[220px] bg-slate-50 dark:bg-slate-800 px-4 py-3 font-medium border-r border-slate-200 dark:border-slate-800"
+                    className="sticky left-0 z-20 min-w-[168px] bg-slate-50 dark:bg-slate-800 px-2 py-2 font-medium border-r border-slate-200 dark:border-slate-800"
                   >
                     Співробітник
                   </th>
@@ -589,7 +583,7 @@ export function ShiftsView() {
                     >
                       <td
                         className={cn(
-                          'sticky left-0 z-10 px-4 py-2.5 border-r border-slate-200 dark:border-slate-800',
+                          'sticky left-0 z-10 px-2 py-1.5 border-r border-slate-200 dark:border-slate-800',
                           isCurrentUser
                             ? 'bg-indigo-50 dark:bg-slate-900 border-l-2 border-l-indigo-500'
                             : 'bg-white dark:bg-slate-900'
@@ -603,7 +597,7 @@ export function ShiftsView() {
                           <Avatar name={emp.fullName} size="sm" />
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
-                              <span className="font-medium text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 truncate max-w-[135px]">
+                              <span className="font-medium text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 truncate max-w-[108px]">
                                 {formatShortName(emp.fullName)}
                               </span>
                               {isCurrentUser && (
@@ -612,7 +606,7 @@ export function ShiftsView() {
                                 </span>
                               )}
                             </div>
-                            <div className="text-[11px] text-slate-500 truncate max-w-[160px]">{emp.roleTitle}</div>
+                            <div className="text-[11px] text-slate-500 truncate max-w-[128px]">{emp.roleTitle}</div>
                           </div>
                         </button>
                       </td>
@@ -676,7 +670,7 @@ export function ShiftsView() {
               <div className="flex border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 text-[11px] font-medium text-slate-500 dark:text-slate-400">
                 <div
                   ref={stickyTimelineHeaderRef}
-                  className="w-60 shrink-0 px-4 py-2.5 border-r border-slate-200 dark:border-slate-800 sticky left-0 bg-slate-50 dark:bg-slate-800/95 z-20"
+                  className="w-44 shrink-0 px-2 py-2 border-r border-slate-200 dark:border-slate-800 sticky left-0 bg-slate-50 dark:bg-slate-800/95 z-20"
                 >
                   Співробітник
                 </div>
@@ -703,13 +697,13 @@ export function ShiftsView() {
                     <div
                       key={emp.id}
                       className={cn(
-                        'flex items-stretch min-h-[54px] hover:bg-slate-50/70 dark:hover:bg-slate-800/25',
+                        'flex items-stretch min-h-[44px] hover:bg-slate-50/70 dark:hover:bg-slate-800/25',
                         isCurrentUser && 'bg-indigo-500/[0.04]'
                       )}
                     >
                       <div
                         className={cn(
-                          'w-60 shrink-0 px-4 py-2.5 border-r border-slate-200 dark:border-slate-800 sticky left-0 z-10 flex items-center gap-2',
+                          'w-44 shrink-0 px-2 py-1.5 border-r border-slate-200 dark:border-slate-800 sticky left-0 z-10 flex items-center gap-2',
                           isCurrentUser
                             ? 'bg-indigo-50 dark:bg-slate-900 border-l-2 border-l-indigo-500'
                             : 'bg-white dark:bg-slate-900'
@@ -723,7 +717,7 @@ export function ShiftsView() {
                           <Avatar name={emp.fullName} size="sm" />
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
-                              <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 truncate max-w-[135px]">
+                              <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 truncate max-w-[108px]">
                                 {formatShortName(emp.fullName)}
                               </span>
                               {isCurrentUser && (
@@ -732,7 +726,7 @@ export function ShiftsView() {
                                 </span>
                               )}
                             </div>
-                            <div className="text-[11px] text-slate-500 truncate max-w-[160px]">{emp.roleTitle}</div>
+                            <div className="text-[11px] text-slate-500 truncate max-w-[128px]">{emp.roleTitle}</div>
                           </div>
                         </button>
                       </div>
@@ -800,14 +794,6 @@ export function ShiftsView() {
           </div>
         )}
 
-        {windowInfo.todayPct !== null && (
-          <div className="flex flex-wrap items-center justify-end border-t border-slate-200 dark:border-slate-800 px-4 py-2 text-[11px] text-emerald-600 dark:text-emerald-400 bg-slate-50/50 dark:bg-slate-900/50">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-3 w-0.5 bg-emerald-500" />
-              Сьогодні ({formatShortDateRu(today)})
-            </span>
-          </div>
-        )}
       </Card>
 
       <Modal
