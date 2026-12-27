@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ArrowRight,
   Building2,
   Database,
   Grid,
@@ -14,11 +13,10 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../core/appContext';
 import { canAccessEmployeeByScope } from '../../core/permissions';
-import { AvatarStack, Button, Card, Input } from '../../core/ui';
+import { AvatarStack, Button, Card } from '../../core/ui';
 import { cn, formatDateRu, formatShortName, todayIso } from '../../core/utils';
 import { LocationDrawer, LocationStatusDot } from './LocationDrawer';
 import { DailyShiftModal } from '../../components/DailyShiftModal';
-import { UnassignedModal, UnassignedRow } from './UnassignedModal';
 
 export function DashboardView() {
   const {
@@ -38,8 +36,6 @@ export function DashboardView() {
 
   const [locView, setLocView] = useState<'grid' | 'list'>('grid');
   const [selectedLocId, setSelectedLocId] = useState<string | null>(null);
-  const [unassignedDate, setUnassignedDate] = useState(today);
-  const [unassignedOpen, setUnassignedOpen] = useState(false);
   const [dailyShiftOpen, setDailyShiftOpen] = useState(false);
 
   const allLocIds = useMemo(() => db.Locations.map((l) => l.id), [db.Locations]);
@@ -114,70 +110,6 @@ export function DashboardView() {
       return 0;
     });
   }, [filteredLocations, locationStats]);
-
-  // Unassigned employees calculation (Section 12)
-  const unassignedData = useMemo(() => {
-    const activePool = visibleEmployees.filter((e) => e.status !== 'dismissed' && e.status !== 'inactive');
-    const assignedIds = new Set<string>();
-
-    for (const la of db.LocationAssignments) {
-      if (la.isArchived || la.status === 'completed') continue;
-      if (la.startDate <= unassignedDate && (!la.endDate || la.endDate >= unassignedDate)) {
-        assignedIds.add(la.employeeId);
-      }
-    }
-    for (const dl of db.DailyLogs) {
-      if (dl.isArchived) continue;
-      if (dl.date === unassignedDate) {
-        assignedIds.add(dl.employeeId);
-      }
-    }
-
-    const rows: UnassignedRow[] = [];
-    for (const emp of activePool) {
-      if (assignedIds.has(emp.id)) continue;
-      // Absence reason from employee or Shifts
-      let absenceReason: UnassignedRow['absenceReason'] = null;
-      if (emp.status === 'vacation' || emp.status === 'sick' || emp.status === 'business_trip') {
-        absenceReason = emp.status;
-      } else {
-        const shift = db.Shifts.find((s) => !s.isArchived && s.employeeId === emp.id && s.date === unassignedDate);
-        if (shift && (shift.shiftType === 'vacation' || shift.shiftType === 'sick' || shift.shiftType === 'business_trip')) {
-          absenceReason = shift.shiftType;
-        }
-      }
-
-      // Last known location
-      let lastLoc = '';
-      let lastDate = '';
-      for (const dl of db.DailyLogs) {
-        if (dl.isArchived || dl.employeeId !== emp.id) continue;
-        if (!lastDate || dl.date > lastDate) {
-          lastDate = dl.date;
-          lastLoc = db.Locations.find((l) => l.id === dl.locationId)?.name ?? '';
-        }
-      }
-      if (!lastLoc) {
-        const prevAssign = db.LocationAssignments.find((la) => !la.isArchived && la.employeeId === emp.id);
-        if (prevAssign) {
-          lastLoc = db.Locations.find((l) => l.id === prevAssign.locationId)?.name ?? '';
-          lastDate = prevAssign.endDate || prevAssign.startDate;
-        }
-      }
-
-      rows.push({
-        employee: emp,
-        absenceReason,
-        lastLocationName: lastLoc,
-        lastSeenDate: lastDate,
-        departmentLabel: getDepartmentLabel(emp.departmentId),
-      });
-    }
-
-    const freeCount = rows.filter((r) => !r.absenceReason).length;
-    const absentCount = rows.length - freeCount;
-    return { rows, freeCount, absentCount };
-  }, [visibleEmployees, db.LocationAssignments, db.DailyLogs, db.Shifts, db.Locations, unassignedDate, getDepartmentLabel]);
 
   const selectedLocation = useMemo(
     () => db.Locations.find((l) => l.id === selectedLocId) ?? null,
@@ -395,64 +327,7 @@ export function DashboardView() {
         )}
       </section>
 
-      {/* Unassigned Employees Block (Section 12) */}
-      <section>
-        <Card
-          onClick={() => setUnassignedOpen(true)}
-          className="flex flex-col gap-2 p-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:p-4"
-        >
-          <div className="flex items-start gap-2.5">
-            <div className="rounded-xl border border-amber-500/25 bg-amber-500/15 p-2 text-amber-600 dark:text-amber-400">
-              <UserMinus className="h-4 w-4 sm:h-5 sm:w-5" />
-            </div>
-            <div>
-              <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 sm:text-lg">
-                Незалучені співробітники
-              </h2>
-              <p className="mt-0.5 text-xs leading-snug text-slate-500 dark:text-slate-400 sm:mt-1 sm:text-base">
-                Без активних призначень та відміток за{' '}
-                <span className="tabular-nums font-medium text-slate-700 dark:text-slate-300">
-                  {formatDateRu(unassignedDate)}
-                </span>{' '}
-                · вільно: <strong className="tabular-nums text-emerald-600 dark:text-emerald-400">{unassignedData.freeCount}</strong>
-                {unassignedData.absentCount > 0 && (
-                  <>
-                    {' '}· у відпустці / на лікарняному / у відрядженні:{' '}
-                    <strong className="tabular-nums text-slate-700 dark:text-slate-300">{unassignedData.absentCount}</strong>
-                  </>
-                )}
-              </p>
-            </div>
-          </div>
-
-          <div
-            className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap sm:gap-3"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <Input
-              type="date"
-              value={unassignedDate}
-              onChange={(e) => setUnassignedDate(e.target.value)}
-              className="min-w-[120px] flex-1 sm:w-40 sm:flex-none"
-              aria-label="Дата для розрахунку незалучених"
-            />
-            <div className="flex shrink-0 items-center justify-end gap-2 sm:justify-start sm:gap-3">
-              <Button variant="primary" size="sm" onClick={() => setUnassignedOpen(true)}>
-                Відкрити список
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-            </div>
-          </div>
-        </Card>
-      </section>
-
       <LocationDrawer location={selectedLocation} onClose={() => setSelectedLocId(null)} />
-      <UnassignedModal
-        open={unassignedOpen}
-        onClose={() => setUnassignedOpen(false)}
-        targetDate={unassignedDate}
-        rows={unassignedData.rows}
-      />
       <DailyShiftModal open={dailyShiftOpen} onDone={() => setDailyShiftOpen(false)} />
     </div>
   );

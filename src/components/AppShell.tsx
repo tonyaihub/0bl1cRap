@@ -209,14 +209,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <span className="truncate text-[11px] text-slate-500 dark:text-slate-400">система обліку</span>
           </div>
         </div>
-        <div className="flex shrink-0 flex-col items-center">
-          <span className="text-sm font-semibold tabular-nums text-slate-900 dark:text-slate-100">
-            {now.toLocaleTimeString(settings.locale === 'ru' ? 'ru-RU' : settings.locale === 'en' ? 'en-US' : 'uk-UA', { hour: '2-digit', minute: '2-digit' })}
-          </span>
-          <span className="text-[11px] text-slate-500 dark:text-slate-400">
-            {now.toLocaleDateString(settings.locale === 'ru' ? 'ru-RU' : settings.locale === 'en' ? 'en-US' : 'uk-UA', { day: 'numeric', month: 'long' })}
-          </span>
-        </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
@@ -242,15 +234,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             <Plus className="h-4 w-4" />
           </Button>
-          <button
-            type="button"
-            onClick={toggleTheme}
-            title={settings.theme === 'dark' ? 'Перемкнути на світлу тему' : 'Перемкнути на темну тему'}
-            className="grid h-9 w-9 place-items-center rounded-xl text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100"
-            aria-label="Перемкнути тему"
-          >
-            {settings.theme === 'dark' ? <Sun className="h-[18px] w-[18px] text-amber-400" /> : <Moon className="h-[18px] w-[18px] text-indigo-600" />}
-          </button>
           <button
             type="button"
             onClick={() => setMobileMenuOpen(false)}
@@ -393,6 +376,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className={cn('mx-1 inline-flex h-2 w-2 rounded-full lg:hidden', statusDotClass)}
               title={statusTitle}
             />
+          </div>
+          <div className="ml-auto flex shrink-0 flex-col items-end leading-tight">
+            <span className="text-sm font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+              {now.toLocaleTimeString(settings.locale === 'ru' ? 'ru-RU' : settings.locale === 'en' ? 'en-US' : 'uk-UA', { hour: '2-digit', minute: '2-digit' })}
+            </span>
+            <span className="hidden text-[11px] text-slate-500 dark:text-slate-400 sm:block">
+              {now.toLocaleDateString(settings.locale === 'ru' ? 'ru-RU' : settings.locale === 'en' ? 'en-US' : 'uk-UA', { day: 'numeric', month: 'long' })}
+            </span>
           </div>
         </header>
 
