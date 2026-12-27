@@ -326,21 +326,23 @@ export function DashboardView() {
                     </h3>
                   </div>
 
-                  <div className="mt-1.5 flex items-center justify-between border-t border-slate-100 dark:border-slate-800/90 pt-1.5 sm:mt-2.5 sm:pt-2.5">
-                    <div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 sm:text-xs">
-                        Залучено сьогодні
+                  {st.names.length > 0 ? (
+                    <div className="mt-1.5 flex items-center justify-between border-t border-slate-100 dark:border-slate-800/90 pt-1.5 sm:mt-2.5 sm:pt-2.5">
+                      <div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 sm:text-xs">
+                          Залучено сьогодні
+                        </div>
+                        <div className="mt-0.5 text-lg font-bold tabular-nums text-slate-900 dark:text-slate-100 sm:text-xl">
+                          {st.names.length} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">ос.</span>
+                        </div>
                       </div>
-                      <div className="mt-0.5 text-lg font-bold tabular-nums text-slate-900 dark:text-slate-100 sm:text-xl">
-                        {st.names.length} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">ос.</span>
-                      </div>
-                    </div>
-                    {st.names.length > 0 ? (
                       <AvatarStack names={st.names} max={3} />
-                    ) : (
-                      <span className="text-sm text-slate-400 dark:text-slate-500">Немає залучених</span>
-                    )}
-                  </div>
+                    </div>
+                  ) : (
+                    <div className="mt-1.5 flex items-center justify-center border-t border-slate-100 dark:border-slate-800/90 pt-1.5 sm:mt-2.5 sm:pt-2.5">
+                      <span className="text-sm font-semibold text-slate-400 dark:text-slate-500">НЕ ЗАДІЯНА</span>
+                    </div>
+                  )}
                 </Card>
               );
             })}
