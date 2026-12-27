@@ -298,8 +298,8 @@ export function EmployeesView() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Персонал</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Персонал</h1>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
             Реєстр співробітників ({visibleEmployees.length}) · область видимості: {perm.scope === 'all' ? 'усі записи' : perm.scope === 'location' ? 'свої локації' : 'лише свій запис'}
           </p>
         </div>
@@ -374,8 +374,76 @@ export function EmployeesView() {
         )}
       </Card>
 
+      {/* Mobile card list */}
+      <Card className="overflow-hidden sm:hidden">
+        {visibleEmployees.length === 0 ? (
+          <div className="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+            Співробітників не знайдено
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-200 dark:divide-slate-800">
+            {visibleEmployees.map((emp) => {
+              const st = EMP_STATUS_META[emp.status];
+              const curLocId = currentLocationMap.get(emp.id) ?? '';
+              const curLocName = curLocId ? getLocationName(curLocId) : '';
+              const selectable = perm.canEdit || perm.canArchive;
+              return (
+                <div
+                  key={emp.id}
+                  onClick={() => {
+                    setDetailEmpId(emp.id);
+                    setDetailTab('profile');
+                  }}
+                  className="flex cursor-pointer items-center gap-3 px-4 py-3.5 active:bg-slate-50 dark:active:bg-slate-800/50"
+                >
+                  {selectable && (
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.includes(emp.id)}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={(e) =>
+                        setSelectedIds((prev) =>
+                          e.target.checked ? [...prev, emp.id] : prev.filter((id) => id !== emp.id)
+                        )
+                      }
+                      className="shrink-0 rounded border-slate-400 accent-indigo-500"
+                    />
+                  )}
+                  <div className="relative shrink-0">
+                    <Avatar name={emp.fullName} size="md" />
+                    <span
+                      title={st.label}
+                      aria-label={st.label}
+                      className={cn(
+                        'absolute -left-0.5 -top-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-slate-900',
+                        STATUS_DOT_CLASSES[st.tone]
+                      )}
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      {formatShortName(emp.fullName)}
+                    </div>
+                    <div className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                      {[emp.rank, emp.roleTitle].filter(Boolean).join(' · ') || '—'}
+                    </div>
+                    {curLocName && curLocName !== '—' && (
+                      <div className="mt-1 flex items-center gap-1 text-xs text-slate-600 dark:text-slate-300">
+                        <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                        <span className="truncate">{curLocName}</span>
+                      </div>
+                    )}
+                  </div>
+                  <StatusTag tone={st.tone}>{st.label}</StatusTag>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Card>
+
       {/* Table */}
-      <Card className="overflow-hidden">
+      <Card className="hidden overflow-hidden sm:block">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-500 dark:text-slate-400">

@@ -412,8 +412,8 @@ export function VacationsView() {
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Відпустки</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Відпустки</h1>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
             Графік відпусток співробітників, включно з поточними та запланованими періодами
           </p>
         </div>
@@ -821,7 +821,81 @@ export function VacationsView() {
         </Card>
       ) : (
         /* Table View */
-        <Card className="overflow-hidden">
+        <>
+        {/* Mobile card list */}
+        <Card className="overflow-hidden sm:hidden">
+          {filtered.length === 0 ? (
+            <div className="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+              Немає записів за обраними фільтрами
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-200 dark:divide-slate-800">
+              {filtered.map(({ record: v, computedStatus }) => {
+                const days = diffDaysInclusive(v.startDate, v.endDate);
+                const daysToStart = diffDays(today, v.startDate);
+                const daysLeft = diffDays(today, v.endDate);
+                return (
+                  <div key={v.id} className="space-y-2 px-4 py-3.5">
+                    <div className="flex items-start justify-between gap-3">
+                      <button
+                        type="button"
+                        onClick={() => openEmployeeModal(v.employeeId)}
+                        className="flex min-w-0 items-center gap-2.5 text-left"
+                      >
+                        <Avatar name={getEmployeeName(v.employeeId)} size="sm" />
+                        <div className="min-w-0">
+                          <div className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                            {getEmployeeName(v.employeeId)}
+                          </div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400">
+                            {VACATION_TYPE_LABELS[v.vacationType]}
+                          </div>
+                        </div>
+                      </button>
+                      <StatusBadge status={computedStatus} />
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="tabular-nums text-slate-700 dark:text-slate-300">
+                        {formatDateRu(v.startDate)} — {formatDateRu(v.endDate)}
+                      </span>
+                      <span className="font-semibold tabular-nums text-slate-900 dark:text-slate-100">{days} дн.</span>
+                    </div>
+                    <div className="text-xs tabular-nums">
+                      {computedStatus === 'active' ? (
+                        <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                          {daysLeft === 0 ? 'Останній день' : `Залишилось ${daysLeft + 1} дн.`}
+                        </span>
+                      ) : computedStatus === 'planned' || computedStatus === 'approved' ? (
+                        <span className="text-slate-600 dark:text-slate-300">Через {daysToStart} дн.</span>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
+                    </div>
+                    {v.note && (
+                      <div className="text-xs text-slate-500 dark:text-slate-400">{v.note}</div>
+                    )}
+                    {(perm.canEdit || perm.canArchive) && (
+                      <div className="flex items-center justify-end gap-1 pt-1">
+                        {perm.canEdit && (
+                          <Button variant="ghost" size="sm" onClick={() => openEdit(v)} title="Редагувати" aria-label="Редагувати">
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                        )}
+                        {perm.canArchive && (
+                          <Button variant="ghost" size="sm" onClick={() => setArchiveTarget(v)} title="Видалити" aria-label="Видалити">
+                            <Trash2 className="h-4 w-4 text-rose-500" />
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </Card>
+
+        <Card className="hidden overflow-hidden sm:block">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-500 dark:text-slate-400">
@@ -923,6 +997,7 @@ export function VacationsView() {
             </table>
           </div>
         </Card>
+        </>
       )}
 
       {/* Create / Edit Modal */}

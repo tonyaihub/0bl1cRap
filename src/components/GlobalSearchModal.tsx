@@ -100,7 +100,7 @@ export function GlobalSearchModal({ open, onClose }: { open: boolean; onClose: (
                   onClose();
                   setQuery('');
                 }}
-                className="flex w-full items-center gap-3 px-2 py-2.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800/60 rounded-lg transition-colors cursor-pointer"
+                className="flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left transition-colors hover:bg-slate-100 dark:hover:bg-slate-800/60 cursor-pointer"
               >
                 {iconFor(r.group)}
                 <div className="min-w-0 flex-1">

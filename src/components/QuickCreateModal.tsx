@@ -73,7 +73,7 @@ export function QuickCreateModal({ open, onClose }: { open: boolean; onClose: ()
           <button
             type="button"
             onClick={() => setMode('checkin')}
-            className="flex items-start gap-3 rounded-xl border border-slate-200 dark:border-slate-800 p-4 text-left hover:border-indigo-500/50 transition-colors cursor-pointer"
+            className="flex items-start gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 text-left transition-colors hover:border-indigo-500/50 active:bg-slate-50 dark:active:bg-slate-800/50 transition-colors cursor-pointer"
           >
             <ClipboardCheck className="h-5 w-5 text-emerald-500 shrink-0 mt-0.5" />
             <div>
@@ -87,7 +87,7 @@ export function QuickCreateModal({ open, onClose }: { open: boolean; onClose: ()
               setActiveRoute('employees');
               handleClose();
             }}
-            className="flex items-start gap-3 rounded-xl border border-slate-200 dark:border-slate-800 p-4 text-left hover:border-indigo-500/50 transition-colors cursor-pointer"
+            className="flex items-start gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 text-left transition-colors hover:border-indigo-500/50 active:bg-slate-50 dark:active:bg-slate-800/50 transition-colors cursor-pointer"
           >
             <UserPlus className="h-5 w-5 text-indigo-500 shrink-0 mt-0.5" />
             <div>
@@ -101,7 +101,7 @@ export function QuickCreateModal({ open, onClose }: { open: boolean; onClose: ()
               setActiveRoute('shifts');
               handleClose();
             }}
-            className="flex items-start gap-3 rounded-xl border border-slate-200 dark:border-slate-800 p-4 text-left hover:border-indigo-500/50 transition-colors cursor-pointer"
+            className="flex items-start gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 text-left transition-colors hover:border-indigo-500/50 active:bg-slate-50 dark:active:bg-slate-800/50 transition-colors cursor-pointer"
           >
             <CalendarDays className="h-5 w-5 text-sky-500 shrink-0 mt-0.5" />
             <div>
@@ -115,7 +115,7 @@ export function QuickCreateModal({ open, onClose }: { open: boolean; onClose: ()
               setActiveRoute('assets');
               handleClose();
             }}
-            className="flex items-start gap-3 rounded-xl border border-slate-200 dark:border-slate-800 p-4 text-left hover:border-indigo-500/50 transition-colors cursor-pointer"
+            className="flex items-start gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 text-left transition-colors hover:border-indigo-500/50 active:bg-slate-50 dark:active:bg-slate-800/50 transition-colors cursor-pointer"
           >
             <Package className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" />
             <div>
@@ -129,7 +129,7 @@ export function QuickCreateModal({ open, onClose }: { open: boolean; onClose: ()
               setActiveRoute('vacations');
               handleClose();
             }}
-            className="flex items-start gap-3 rounded-xl border border-slate-200 dark:border-slate-800 p-4 text-left hover:border-indigo-500/50 transition-colors cursor-pointer sm:col-span-2"
+            className="flex items-start gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 text-left transition-colors hover:border-indigo-500/50 active:bg-slate-50 dark:active:bg-slate-800/50 transition-colors cursor-pointer sm:col-span-2"
           >
             <Palmtree className="h-5 w-5 text-emerald-500 shrink-0 mt-0.5" />
             <div>

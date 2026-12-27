@@ -163,17 +163,17 @@ export function CheckInView() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
           Сьогодні — {formatDateRu(today)}
         </h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
           Швидка відмітка локації та виду робіт. Можна додати кілька записів за один день.
         </p>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         {/* Check-in Form */}
-        <Card className="xl:col-span-5 p-5 sm:p-6">
+        <Card className="xl:col-span-5 p-4 sm:p-6">
           <div className="flex items-center justify-between gap-2 mb-4">
             <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
               {editingLog ? 'Редагування відмітки' : 'Нова відмітка'}
@@ -250,7 +250,7 @@ export function CheckInView() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-3 gap-2 sm:gap-3">
                 <Field label="Початок">
                   <Input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} />
                 </Field>
@@ -258,7 +258,7 @@ export function CheckInView() {
                   <Input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} />
                 </Field>
                 <Field label="Годин">
-                  <div className="flex h-[38px] items-center rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 px-3 text-sm font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                  <div className="flex min-h-11 items-center rounded-xl border border-slate-300 dark:border-slate-700/70 bg-white dark:bg-slate-950/60 px-3 text-sm font-semibold tabular-nums text-slate-900 dark:text-slate-100 sm:min-h-10">
                     {calcHoursBetween(startTime, endTime)} год
                   </div>
                 </Field>
@@ -294,7 +294,7 @@ export function CheckInView() {
 
         {/* Right side: My today + Supervisor live feed */}
         <div className="xl:col-span-7 space-y-6">
-          <Card className="p-5">
+          <Card className="p-4 sm:p-5">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">Мої дії за сьогодні</h2>
               <span className="text-xs font-medium tabular-nums text-slate-500 dark:text-slate-400">
@@ -364,7 +364,7 @@ export function CheckInView() {
           </Card>
 
           {/* Supervisor feed */}
-          <Card className="p-5 space-y-4">
+          <Card className="p-4 space-y-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
@@ -378,7 +378,7 @@ export function CheckInView() {
                 type="date"
                 value={feedDate}
                 onChange={(e) => setFeedDate(e.target.value)}
-                className="w-40"
+                className="w-full sm:w-40"
               />
             </div>
 

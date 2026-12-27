@@ -55,8 +55,8 @@ export function AuditLogView() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Журнал змін</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Журнал змін</h1>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
             Історія дій у режимі append-only ({filtered.length})
           </p>
         </div>
@@ -88,7 +88,38 @@ export function AuditLogView() {
         </div>
       </Card>
 
-      <Card className="overflow-hidden">
+      {/* Mobile card list */}
+      <div className="space-y-2.5 sm:hidden">
+        {filtered.length === 0 ? (
+          <Card className="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+            Записів не знайдено
+          </Card>
+        ) : (
+          filtered.map((entry) => (
+            <Card key={entry.id} className="space-y-2 p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    {entry.entityType}
+                  </div>
+                  <div className="truncate text-[11px] font-mono text-slate-500">{entry.entityId}</div>
+                </div>
+                <StatusTag tone={ACTION_META[entry.action].tone}>{ACTION_META[entry.action].label}</StatusTag>
+              </div>
+              <div className="text-xs text-slate-600 dark:text-slate-400">
+                <div className="truncate">{entry.actorEmail}</div>
+                <div className="tabular-nums text-slate-500">{formatDateTimeRu(entry.timestamp)}</div>
+              </div>
+              <Button variant="secondary" size="sm" className="w-full" onClick={() => setSelected(entry)}>
+                <Eye className="h-4 w-4" />
+                Переглянути зміни
+              </Button>
+            </Card>
+          ))
+        )}
+      </div>
+
+      <Card className="hidden overflow-hidden sm:block">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-500 dark:text-slate-400">

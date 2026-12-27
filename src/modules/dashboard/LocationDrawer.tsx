@@ -378,7 +378,7 @@ export function LocationDrawer({
           {/* Participants list */}
           <div>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-slate-800/80 p-1">
+              <div className="no-scrollbar flex max-w-full items-center gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
                 {(
                   [
                     ['active', `Активні зараз (${counts.active})`],
@@ -392,7 +392,7 @@ export function LocationDrawer({
                     type="button"
                     onClick={() => setFilter(key)}
                     className={cn(
-                      'rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer',
+                      'shrink-0 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer',
                       filter === key
                         ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
                         : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'

@@ -130,8 +130,8 @@ export function AssetsView() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Майно</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Майно</h1>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
             Облік техніки, інструменту, палива etc.
           </p>
         </div>
@@ -162,7 +162,81 @@ export function AssetsView() {
         </div>
       </Card>
 
-      <Card className="overflow-hidden">
+      {/* Mobile card list */}
+      <Card className="overflow-hidden sm:hidden">
+        {filtered.length === 0 ? (
+          <div className="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+            Активів не знайдено
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-200 dark:divide-slate-800">
+            {filtered.map((a) => (
+              <div key={a.id} className="space-y-2 px-4 py-3.5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      {a.assetName}
+                    </div>
+                    <div className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                      <span className="font-mono">{a.serialNumber || '—'}</span> · {a.category}
+                    </div>
+                  </div>
+                  <StatusTag tone={STATUS_META[a.status].tone}>{STATUS_META[a.status].label}</StatusTag>
+                </div>
+
+                <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs text-slate-600 dark:text-slate-400">
+                  <div className="truncate">
+                    <span className="text-slate-500 dark:text-slate-500">Видав: </span>
+                    <span className="font-medium text-slate-800 dark:text-slate-200">
+                      {a.issuedById ? getEmployeeName(a.issuedById) : '—'}
+                    </span>
+                  </div>
+                  <div className="truncate">
+                    <span className="text-slate-500 dark:text-slate-500">Прийняв: </span>
+                    <span className="font-medium text-slate-800 dark:text-slate-200">
+                      {a.receivedById || a.employeeId ? getEmployeeName(a.receivedById || a.employeeId) : '—'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1 truncate">
+                    <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                    <span className="truncate">{a.locationId ? getLocationName(a.locationId) : '—'}</span>
+                  </div>
+                  <div className="tabular-nums">
+                    {formatDateRu(a.assignedAt)} → {a.returnedAt ? formatDateRu(a.returnedAt) : '—'}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                    Стан: {COND_LABELS[a.condition]}
+                  </span>
+                  {(perm.canEdit || perm.canArchive) && (
+                    <div className="flex items-center gap-1">
+                      {perm.canEdit && a.status === 'assigned' && (
+                        <Button variant="ghost" size="sm" onClick={() => markReturned(a)} title="Позначити повернення" aria-label="Позначити повернення">
+                          <RotateCcw className="h-4 w-4" />
+                        </Button>
+                      )}
+                      {perm.canEdit && (
+                        <Button variant="ghost" size="sm" onClick={() => openEdit(a)} title="Редагувати" aria-label="Редагувати">
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                      )}
+                      {perm.canArchive && (
+                        <Button variant="ghost" size="sm" onClick={() => setDeleteTarget(a)} title="Видалити" aria-label="Видалити">
+                          <Trash2 className="h-4 w-4 text-rose-500" />
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <Card className="hidden overflow-hidden sm:block">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-500 dark:text-slate-400">

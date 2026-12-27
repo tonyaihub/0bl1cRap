@@ -5,23 +5,77 @@
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-display: "Manrope", "Plus Jakarta Sans", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Graphite neutral scale: page background -> cards -> hairline borders -> text */
+  --color-slate-50: #f6f7f8;
+  --color-slate-100: #eceef0;
+  --color-slate-200: #dcdfe3;
+  --color-slate-300: #bcc1c7;
+  --color-slate-400: #8d949c;
+  --color-slate-500: #6b727b;
+  --color-slate-600: #50565d;
+  --color-slate-700: #3b4046;
+  --color-slate-800: #282c31;
+  --color-slate-900: #181a1e;
+  --color-slate-950: #0e1012;
+
+  /* Warm amber accent (replaces the old indigo accent everywhere) */
+  --color-indigo-50: #fff7ee;
+  --color-indigo-100: #ffecd8;
+  --color-indigo-200: #ffd6ae;
+  --color-indigo-300: #ffc28a;
+  --color-indigo-400: #ffa95e;
+  --color-indigo-500: #f7953a;
+  --color-indigo-600: #e27c1c;
+  --color-indigo-700: #b9601a;
+  --color-indigo-800: #8f4a17;
+  --color-indigo-900: #6b3913;
+  --color-indigo-950: #2e1a0a;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
   }
 
   h1, h2, h3, h4 {
     font-family: var(--font-display);
+    letter-spacing: -0.015em;
   }
 
   body {
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
   }
 
   .dark body {
     letter-spacing: 0.005em;
+  }
+
+  button,
+  a,
+  label,
+  select,
+  summary,
+  [role="button"] {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  /* Keep native controls comfortable on touch screens */
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: 1.05rem;
+    height: 1.05rem;
   }
 
   .tabular-nums {
@@ -37,10 +91,35 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: rgba(100, 116, 139, 0.28);
+    background: rgba(120, 128, 138, 0.3);
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(100, 116, 139, 0.45);
+    background: rgba(120, 128, 138, 0.5);
+  }
+}
+
+@layer utilities {
+  /* Respect phone notches and home indicator */
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .pt-safe {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .px-safe {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+
+  /* Horizontal strips (tabs, bottom nav) without visible scrollbars */
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 }
