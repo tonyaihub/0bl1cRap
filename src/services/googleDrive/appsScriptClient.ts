@@ -9,10 +9,10 @@ export interface AppsScriptTableInfo {
 
 export const APPS_SCRIPT_TABLES: AppsScriptTableInfo[] = [
   { key: 'users', sheetTitle: 'Особовий склад', title: 'Особовий склад', description: 'Особовий склад підрозділу' },
-  { key: 'maino', sheetTitle: 'maino', title: 'Майно', description: 'Обладнання та інвентар' },
-  { key: 'vacation', sheetTitle: 'vacation', title: 'Відпустки', description: 'Періоди відпусток' },
-  { key: 'work', sheetTitle: 'work', title: 'Графік робіт', description: 'Зміни та виконані роботи' },
-  { key: 'loc', sheetTitle: 'loc', title: 'Локації', description: 'Об’єкти та робочі ділянки' },
+  { key: 'maino', sheetTitle: 'Майно', title: 'Майно', description: 'Обладнання та інвентар' },
+  { key: 'vacation', sheetTitle: 'Відпустки', title: 'Відпустки', description: 'Періоди відпусток' },
+  { key: 'work', sheetTitle: 'Графік робіт', title: 'Графік робіт', description: 'Зміни та виконані роботи' },
+  { key: 'loc', sheetTitle: 'Локації', title: 'Локації', description: 'Об’єкти та робочі ділянки' },
 ];
 
 export interface AppsScriptPingResult {
