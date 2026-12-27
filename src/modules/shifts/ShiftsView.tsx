@@ -800,7 +800,7 @@ export function ShiftsView() {
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         title="Редагування зайнятості"
-        subtitle={editing?.employeeId ? `${getEmployeeName(editing.employeeId)} · ${formatDateRu(editing.date)}` : ''}
+        subtitle={editing?.employeeId ? getEmployeeName(editing.employeeId) : ''}
         size="sm"
       >
         <form onSubmit={handleSave} className="space-y-4">
