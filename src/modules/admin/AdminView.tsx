@@ -86,10 +86,10 @@ export function AdminView() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3 sm:space-y-4">
       <div>
         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Адмін-панель</h1>
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
+        <p className="mt-1 hidden text-xs text-slate-500 dark:text-slate-400 sm:block sm:text-sm">
           Керування користувачами, локаціями, видами робіт, довідниками, динамічною матрицею прав та базою даних
         </p>
       </div>
@@ -340,7 +340,7 @@ function DictionariesTab({
 
   return (
     <>
-      <Card className="p-5 space-y-4">
+      <Card className="p-3 space-y-3 sm:p-5 sm:space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           {fixedDictType ? (
             <div>
@@ -381,12 +381,12 @@ function DictionariesTab({
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-500">
               <tr>
-                <th className="px-4 py-2.5 font-medium">Назва</th>
+                <th className="px-3 py-2 sm:px-4 sm:py-2.5 font-medium">Назва</th>
                 {dictType === 'assetCategory' && (
-                  <th className="px-4 py-2.5 font-medium">Обсяг / од. вим.</th>
+                  <th className="px-3 py-2 sm:px-4 sm:py-2.5 font-medium">Обсяг / од. вим.</th>
                 )}
-                <th className="px-4 py-2.5 font-medium">Статус</th>
-                {(perm.canEdit || perm.canArchive) && <th className="px-4 py-2.5 text-right font-medium">Дії</th>}
+                <th className="px-3 py-2 sm:px-4 sm:py-2.5 font-medium">Статус</th>
+                {(perm.canEdit || perm.canArchive) && <th className="px-3 py-2 sm:px-4 sm:py-2.5 text-right font-medium">Дії</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -402,9 +402,9 @@ function DictionariesTab({
               ) : (
                 items.map((item) => (
                 <tr key={item.id}>
-                  <td className="px-4 py-2.5 font-medium text-slate-900 dark:text-slate-100">{item.label}</td>
+                  <td className="px-3 py-2 sm:px-4 sm:py-2.5 font-medium text-slate-900 dark:text-slate-100">{item.label}</td>
                   {dictType === 'assetCategory' && (
-                    <td className="px-4 py-2.5">
+                    <td className="px-3 py-2 sm:px-4 sm:py-2.5">
                       {perm.canEdit ? (
                         <Select
                           value={item.unit ?? 'pcs'}
@@ -427,11 +427,11 @@ function DictionariesTab({
                       )}
                     </td>
                   )}
-                  <td className="px-4 py-2.5">
+                  <td className="px-3 py-2 sm:px-4 sm:py-2.5">
                     <StatusTag tone={item.isActive ? 'emerald' : 'slate'}>{item.isActive ? 'Активний' : 'Прихований'}</StatusTag>
                   </td>
                   {(perm.canEdit || perm.canArchive) && (
-                    <td className="px-4 py-2.5 text-right">
+                    <td className="px-3 py-2 sm:px-4 sm:py-2.5 text-right">
                       <div className="inline-flex items-center gap-1">
                         {perm.canEdit && (
                           <>
@@ -834,12 +834,12 @@ function UsersRolesTab({
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-500 dark:text-slate-400">
               <tr>
-                <th className="px-4 py-3 font-medium">Користувач</th>
-                <th className="px-4 py-3 font-medium">Email / Телефон</th>
-                <th className="px-4 py-3 font-medium">Відділ</th>
-                <th className="px-4 py-3 font-medium">Роль</th>
-                <th className="px-4 py-3 font-medium">Доступ</th>
-                <th className="px-4 py-3 text-right font-medium">Дії</th>
+                <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Користувач</th>
+                <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Email / Телефон</th>
+                <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Відділ</th>
+                <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Роль</th>
+                <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Доступ</th>
+                <th className="px-3 py-2 sm:px-4 sm:py-3 text-right font-medium">Дії</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -853,7 +853,7 @@ function UsersRolesTab({
                     : `${parseCsvIds(ur.allowedLocationIds).length} лок.`;
                 return (
                   <tr key={emp.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/35">
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-2 sm:px-4 sm:py-3">
                       <button
                         type="button"
                         onClick={() => openEmployeeModal(emp.id)}
@@ -865,25 +865,25 @@ function UsersRolesTab({
                         {[emp.rank, emp.callsign, emp.roleTitle].filter(Boolean).join(' · ') || '—'}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-xs">
+                    <td className="px-3 py-2 sm:px-4 sm:py-3 text-xs">
                       <div className="text-slate-800 dark:text-slate-200">{emp.email || '—'}</div>
                       <div className="text-slate-500 tabular-nums">{emp.phone || '—'}</div>
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-400">
+                    <td className="px-3 py-2 sm:px-4 sm:py-3 text-xs text-slate-600 dark:text-slate-400">
                       {emp.departmentId ? getDepartmentLabel(emp.departmentId) : '—'}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-2 sm:px-4 sm:py-3">
                       <StatusTag tone={ur?.systemRole === 'admin' ? 'indigo' : ur?.systemRole === 'manager' ? 'emerald' : 'slate'}>
                         {roleLabel}
                       </StatusTag>
                       <div className="mt-1 text-[11px] text-slate-500">{locsLabel}</div>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-2 sm:px-4 sm:py-3">
                       <StatusTag tone={isActive ? 'emerald' : 'rose'}>
                         {isActive ? 'Увімкнено' : 'Вимкнено'}
                       </StatusTag>
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-3 py-2 sm:px-4 sm:py-3 text-right">
                       <div className="inline-flex items-center gap-1">
                         <Button variant="ghost" size="sm" onClick={() => openEditor(emp)}>
                           <Pencil className="h-3.5 w-3.5" />
@@ -1343,10 +1343,10 @@ function LocationsTab({
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-500 dark:text-slate-400">
               <tr>
-                <th className="px-4 py-3 font-medium">Назва</th>
-                <th className="px-4 py-3 font-medium">Тип об'єкта</th>
-                <th className="px-4 py-3 font-medium">Адреса</th>
-                <th className="px-4 py-3 text-right font-medium">Правка</th>
+                <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Назва</th>
+                <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Тип об'єкта</th>
+                <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Адреса</th>
+                <th className="px-3 py-2 sm:px-4 sm:py-3 text-right font-medium">Правка</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -1354,10 +1354,10 @@ function LocationsTab({
                 const typeOpt = locationTypeOptions.find((t) => t.key === loc.type);
                 return (
                   <tr key={loc.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/35">
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-2 sm:px-4 sm:py-3">
                       <div className="font-semibold text-slate-900 dark:text-slate-100">{loc.name}</div>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-2 sm:px-4 sm:py-3">
                       <span
                         className={cn(
                           'inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium',
@@ -1367,8 +1367,8 @@ function LocationsTab({
                         {typeOpt?.label ?? getLocationTypeLabel(loc.type, db.Dictionaries)}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-400 max-w-xs truncate">{loc.address || '—'}</td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-3 py-2 sm:px-4 sm:py-3 text-xs text-slate-600 dark:text-slate-400 max-w-xs truncate">{loc.address || '—'}</td>
+                    <td className="px-3 py-2 sm:px-4 sm:py-3 text-right">
                       <div className="inline-flex items-center gap-1">
                         <Button
                           variant="ghost"
@@ -1660,12 +1660,12 @@ function LocationTypesTab({
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-500 dark:text-slate-400">
                 <tr>
-                  <th className="px-4 py-3 font-medium">Назва</th>
-                  <th className="px-4 py-3 font-medium">Колір</th>
-                  <th className="px-4 py-3 font-medium">Порядок</th>
-                  <th className="px-4 py-3 font-medium">Локацій</th>
-                  <th className="px-4 py-3 font-medium">Статус</th>
-                  <th className="px-4 py-3 text-right font-medium">Дії</th>
+                  <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Назва</th>
+                  <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Колір</th>
+                  <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Порядок</th>
+                  <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Локацій</th>
+                  <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Статус</th>
+                  <th className="px-3 py-2 sm:px-4 sm:py-3 text-right font-medium">Дії</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -1673,8 +1673,8 @@ function LocationTypesTab({
                   const count = usageCount.get(item.key) ?? 0;
                   return (
                     <tr key={item.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/35">
-                      <td className="px-4 py-3 font-medium text-slate-900 dark:text-slate-100">{item.label}</td>
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-2 sm:px-4 sm:py-3 font-medium text-slate-900 dark:text-slate-100">{item.label}</td>
+                      <td className="px-3 py-2 sm:px-4 sm:py-3">
                         <span
                           className={cn(
                             'inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium',
@@ -1684,14 +1684,14 @@ function LocationTypesTab({
                           {LOCATION_TYPE_COLOR_LABELS[item.color] ?? item.color}
                         </span>
                       </td>
-                      <td className="px-4 py-3 tabular-nums text-xs text-slate-600 dark:text-slate-400">{item.sortOrder}</td>
-                      <td className="px-4 py-3 tabular-nums text-xs text-slate-600 dark:text-slate-300">{count}</td>
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-2 sm:px-4 sm:py-3 tabular-nums text-xs text-slate-600 dark:text-slate-400">{item.sortOrder}</td>
+                      <td className="px-3 py-2 sm:px-4 sm:py-3 tabular-nums text-xs text-slate-600 dark:text-slate-300">{count}</td>
+                      <td className="px-3 py-2 sm:px-4 sm:py-3">
                         <StatusTag tone={item.isActive ? 'emerald' : 'slate'}>
                           {item.isActive ? 'Активний' : 'Прихований'}
                         </StatusTag>
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-3 py-2 sm:px-4 sm:py-3 text-right">
                         <div className="inline-flex items-center gap-1">
                           <Button variant="ghost" size="sm" onClick={() => openEdit(item)} title="Редагувати">
                             <Pencil className="h-3.5 w-3.5" />
@@ -1906,9 +1906,9 @@ function ActionsTab({
           }
         />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5 sm:gap-4">
           {actions.map((act) => (
-            <Card key={act.id} className="p-4 flex flex-col justify-between gap-3">
+            <Card key={act.id} className="p-3 sm:p-4 flex flex-col justify-between gap-3">
               <div className="space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <span
@@ -2338,7 +2338,7 @@ function PermissionMatrixTab({
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300">
                 <tr>
-                  <th className="sticky left-0 z-10 min-w-[210px] bg-slate-50 dark:bg-slate-800 px-4 py-3 font-semibold border-r border-slate-200 dark:border-slate-700">
+                  <th className="sticky left-0 z-10 min-w-[210px] bg-slate-50 dark:bg-slate-800 px-3 py-2 sm:px-4 sm:py-3 font-semibold border-r border-slate-200 dark:border-slate-700">
                     Модуль / Сутність
                   </th>
                   {roles.map(([rk, rName]) => {
@@ -2414,7 +2414,7 @@ function PermissionMatrixTab({
                       </tr>
                       {groupMods.map((mod) => (
                         <tr key={mod.key} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/20">
-                          <td className="sticky left-0 z-10 bg-white dark:bg-slate-900 px-4 py-2.5 border-r border-slate-200 dark:border-slate-800">
+                          <td className="sticky left-0 z-10 bg-white dark:bg-slate-900 px-3 py-2 sm:px-4 sm:py-2.5 border-r border-slate-200 dark:border-slate-800">
                             <div className="font-medium text-slate-900 dark:text-slate-100">{mod.label}</div>
                           </td>
                           {roles.map(([rk, rName]) => {
@@ -2614,9 +2614,9 @@ function DatabaseTab({
   const totalDocs = DB_COLLECTION_LABELS.reduce((sum, item) => sum + (db[item.key]?.length ?? 0), 0);
 
   return (
-    <div className="space-y-6">
-      <Card className="p-5 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="space-y-3 sm:space-y-4">
+      <Card className="p-3 space-y-3 sm:p-5 sm:space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-2.5 sm:gap-4">
           <div className="flex items-start gap-3">
             <div className="rounded-xl border border-indigo-500/25 bg-indigo-500/15 p-2.5 text-indigo-600 dark:text-indigo-400">
               <Database className="h-5 w-5" />
@@ -2677,7 +2677,7 @@ function DatabaseTab({
         </div>
       </Card>
 
-      <Card className="p-5 space-y-3">
+      <Card className="p-3 space-y-2.5 sm:p-5 sm:space-y-3">
         <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">Колекції у базі даних</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {DB_COLLECTION_LABELS.map((col) => (

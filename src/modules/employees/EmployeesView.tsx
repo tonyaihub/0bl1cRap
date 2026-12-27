@@ -295,11 +295,11 @@ export function EmployeesView() {
   const allSelected = visibleEmployees.length > 0 && selectedIds.length === visibleEmployees.length;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="space-y-3 sm:space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:items-end sm:gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Персонал</h1>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
+          <p className="mt-1 hidden text-xs text-slate-500 dark:text-slate-400 sm:block sm:text-sm">
             Реєстр співробітників ({visibleEmployees.length}) · область видимості: {perm.scope === 'all' ? 'усі записи' : perm.scope === 'location' ? 'свої локації' : 'лише свій запис'}
           </p>
         </div>
@@ -314,7 +314,7 @@ export function EmployeesView() {
       </div>
 
       {/* Filters */}
-      <Card className="p-4">
+      <Card className="p-3 sm:p-4">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
@@ -394,7 +394,7 @@ export function EmployeesView() {
                     setDetailEmpId(emp.id);
                     setDetailTab('profile');
                   }}
-                  className="flex cursor-pointer items-center gap-3 px-4 py-3.5 active:bg-slate-50 dark:active:bg-slate-800/50"
+                  className="flex cursor-pointer items-center gap-3 px-3 py-2.5 sm:px-4 sm:py-3.5 active:bg-slate-50 dark:active:bg-slate-800/50"
                 >
                   {selectable && (
                     <input
@@ -449,7 +449,7 @@ export function EmployeesView() {
             <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-500 dark:text-slate-400">
               <tr>
                 {(perm.canEdit || perm.canArchive) && (
-                  <th className="w-10 px-4 py-3">
+                  <th className="w-10 px-3 py-2 sm:px-4 sm:py-3">
                     <input
                       type="checkbox"
                       checked={allSelected}
@@ -458,10 +458,10 @@ export function EmployeesView() {
                     />
                   </th>
                 )}
-                <th className="px-4 py-3 font-medium">Співробітник</th>
-                <th className="px-4 py-3 font-medium">Звання</th>
-                <th className="px-4 py-3 font-medium">Посада</th>
-                <th className="px-4 py-3 font-medium">Локація</th>
+                <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Співробітник</th>
+                <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Звання</th>
+                <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Посада</th>
+                <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Локація</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -486,7 +486,7 @@ export function EmployeesView() {
                       className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40"
                     >
                       {(perm.canEdit || perm.canArchive) && (
-                        <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                        <td className="px-3 py-2 sm:px-4 sm:py-3" onClick={(e) => e.stopPropagation()}>
                           <input
                             type="checkbox"
                             checked={selectedIds.includes(emp.id)}
@@ -499,7 +499,7 @@ export function EmployeesView() {
                           />
                         </td>
                       )}
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-2 sm:px-4 sm:py-3">
                         <div className="flex items-center gap-2.5">
                           <div className="relative shrink-0">
                             <Avatar name={emp.fullName} size="sm" />
@@ -522,13 +522,13 @@ export function EmployeesView() {
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-2 sm:px-4 sm:py-3">
                         <div className="text-xs text-slate-700 dark:text-slate-300">{emp.rank || '—'}</div>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-2 sm:px-4 sm:py-3">
                         <div className="text-xs font-medium text-slate-800 dark:text-slate-200">{emp.roleTitle}</div>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-2 sm:px-4 sm:py-3">
                         {curLocName && curLocName !== '—' ? (
                           <div className="flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-300">
                             <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
@@ -608,7 +608,7 @@ export function EmployeesView() {
             </div>
 
             {detailTab === 'profile' && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-4 text-sm">
                 <div>
                   <span className="text-xs text-slate-500 dark:text-slate-400">Звання</span>
                   <div className="mt-0.5 font-medium text-slate-900 dark:text-slate-100">{detailEmp.rank || '—'}</div>

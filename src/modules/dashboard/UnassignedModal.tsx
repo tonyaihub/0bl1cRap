@@ -211,7 +211,7 @@ export function UnassignedModal({
 
         {/* Inline quick forms */}
         {quickAssignEmp && (
-          <form onSubmit={submitAssign} className="rounded-xl border border-indigo-500/35 bg-indigo-500/5 p-4 space-y-3">
+          <form onSubmit={submitAssign} className="rounded-xl border border-indigo-500/35 bg-indigo-500/5 p-3 space-y-2.5 sm:p-4 sm:space-y-3">
             <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               Призначити на локацію: {formatShortName(quickAssignEmp.fullName)}
             </div>
@@ -253,7 +253,7 @@ export function UnassignedModal({
         )}
 
         {quickCheckInEmp && (
-          <form onSubmit={submitCheckIn} className="rounded-xl border border-emerald-500/35 bg-emerald-500/5 p-4 space-y-3">
+          <form onSubmit={submitCheckIn} className="rounded-xl border border-emerald-500/35 bg-emerald-500/5 p-3 space-y-2.5 sm:p-4 sm:space-y-3">
             <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               Відмітити за {formatDateRu(targetDate)}: {formatShortName(quickCheckInEmp.fullName)}
             </div>
@@ -296,11 +296,11 @@ export function UnassignedModal({
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-500 dark:text-slate-400">
               <tr>
-                <th className="px-4 py-2.5 font-medium">Співробітник</th>
-                <th className="px-4 py-2.5 font-medium">Відділ</th>
-                <th className="px-4 py-2.5 font-medium">Статус</th>
-                <th className="px-4 py-2.5 font-medium">Остання локація / вихід</th>
-                {(canAssign || canLog) && <th className="px-4 py-2.5 text-right font-medium">Дії</th>}
+                <th className="px-3 py-2 sm:px-4 sm:py-2.5 font-medium">Співробітник</th>
+                <th className="px-3 py-2 sm:px-4 sm:py-2.5 font-medium">Відділ</th>
+                <th className="px-3 py-2 sm:px-4 sm:py-2.5 font-medium">Статус</th>
+                <th className="px-3 py-2 sm:px-4 sm:py-2.5 font-medium">Остання локація / вихід</th>
+                {(canAssign || canLog) && <th className="px-3 py-2 sm:px-4 sm:py-2.5 text-right font-medium">Дії</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -313,7 +313,7 @@ export function UnassignedModal({
               ) : (
                 filtered.map((r) => (
                   <tr key={r.employee.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/35">
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-2 sm:px-4 sm:py-3">
                       <button
                         type="button"
                         onClick={() => openEmployeeModal(r.employee.id)}
@@ -330,14 +330,14 @@ export function UnassignedModal({
                         </div>
                       </button>
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-700 dark:text-slate-300">{r.departmentLabel}</td>
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-2 sm:px-4 sm:py-3 text-xs text-slate-700 dark:text-slate-300">{r.departmentLabel}</td>
+                    <td className="px-3 py-2 sm:px-4 sm:py-3">
                       {r.absenceReason === 'vacation' && <StatusTag tone="sky">У відпустці</StatusTag>}
                       {r.absenceReason === 'sick' && <StatusTag tone="rose">Лікарняний</StatusTag>}
                       {r.absenceReason === 'business_trip' && <StatusTag tone="amber">Відрядження</StatusTag>}
                       {!r.absenceReason && <StatusTag tone="emerald">Вільний</StatusTag>}
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
+                    <td className="px-3 py-2 sm:px-4 sm:py-3 text-xs text-slate-600 dark:text-slate-300">
                       <div className="flex items-center gap-1.5">
                         <MapPin className="h-3.5 w-3.5 text-slate-400" />
                         <span>{r.lastLocationName || 'Немає історії'}</span>
@@ -349,7 +349,7 @@ export function UnassignedModal({
                       )}
                     </td>
                     {(canAssign || canLog) && (
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-3 py-2 sm:px-4 sm:py-3 text-right">
                         <div className="flex items-center justify-end gap-1.5">
                           {canAssign && (
                             <Button variant="secondary" size="sm" onClick={() => handleOpenAssign(r.employee)}>

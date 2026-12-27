@@ -264,9 +264,9 @@ export function LocationDrawer({
       subtitle={location ? getLocationTypeLabel(location.type, db.Dictionaries) : ''}
     >
       {location && (
-        <div className="space-y-6">
+        <div className="space-y-3 sm:space-y-4">
           {/* Meta */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/40 p-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/40 p-4">
             {location.address?.trim() && (
               <div>
                 <div className="text-xs text-slate-500 dark:text-slate-400">Адреса / розташування</div>
@@ -414,11 +414,11 @@ export function LocationDrawer({
               <table className="w-full text-left text-sm">
                 <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-500 dark:text-slate-400">
                   <tr>
-                    <th className="px-4 py-2.5 font-medium">Співробітник</th>
-                    <th className="px-4 py-2.5 font-medium">Період (З — По)</th>
-                    <th className="px-4 py-2.5 font-medium">Дія / роль</th>
-                    <th className="px-4 py-2.5 font-medium">Статус</th>
-                    {canEditAssign && <th className="px-4 py-2.5 text-right font-medium">Правка</th>}
+                    <th className="px-3 py-2 sm:px-4 sm:py-2.5 font-medium">Співробітник</th>
+                    <th className="px-3 py-2 sm:px-4 sm:py-2.5 font-medium">Період (З — По)</th>
+                    <th className="px-3 py-2 sm:px-4 sm:py-2.5 font-medium">Дія / роль</th>
+                    <th className="px-3 py-2 sm:px-4 sm:py-2.5 font-medium">Статус</th>
+                    {canEditAssign && <th className="px-3 py-2 sm:px-4 sm:py-2.5 text-right font-medium">Правка</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -431,7 +431,7 @@ export function LocationDrawer({
                   ) : (
                     filtered.map((p) => (
                       <tr key={p.key} className="hover:bg-slate-50 dark:hover:bg-slate-800/35">
-                        <td className="px-4 py-3">
+                        <td className="px-3 py-2 sm:px-4 sm:py-3">
                           <button
                             type="button"
                             onClick={() => openEmployeeModal(p.employeeId)}
@@ -446,7 +446,7 @@ export function LocationDrawer({
                             </div>
                           </button>
                         </td>
-                        <td className="px-4 py-3 tabular-nums text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                        <td className="px-3 py-2 sm:px-4 sm:py-3 tabular-nums text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">
                           <div className="flex items-center gap-1.5">
                             <Calendar className="h-3.5 w-3.5 text-slate-400" />
                             <span>
@@ -457,14 +457,14 @@ export function LocationDrawer({
                             <span className="mt-0.5 block text-[11px] text-slate-500 dark:text-slate-400">за відмітками</span>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-xs text-slate-700 dark:text-slate-300">{p.roleOrAction}</td>
-                        <td className="px-4 py-3">
+                        <td className="px-3 py-2 sm:px-4 sm:py-3 text-xs text-slate-700 dark:text-slate-300">{p.roleOrAction}</td>
+                        <td className="px-3 py-2 sm:px-4 sm:py-3">
                           {p.status === 'active' && <StatusTag tone="emerald">Активний зараз</StatusTag>}
                           {p.status === 'planned' && <StatusTag tone="sky">Заплановано</StatusTag>}
                           {p.status === 'completed' && <StatusTag tone="slate">Завершено</StatusTag>}
                         </td>
                         {canEditAssign && (
-                          <td className="px-4 py-3 text-right">
+                          <td className="px-3 py-2 sm:px-4 sm:py-3 text-right">
                             {p.assignment ? (
                               <div className="inline-flex items-center gap-1">
                                 <Button variant="ghost" size="sm" onClick={() => openEditForm(p.assignment!)}>
@@ -518,10 +518,10 @@ export function LocationDrawer({
               <table className="w-full text-left text-sm">
                 <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-500 dark:text-slate-400">
                   <tr>
-                    <th className="px-4 py-2.5 font-medium">Найменування / S/N</th>
-                    <th className="px-4 py-2.5 font-medium">Категорія</th>
-                    <th className="px-4 py-2.5 font-medium">Відповідальний</th>
-                    <th className="px-4 py-2.5 font-medium">Статус</th>
+                    <th className="px-3 py-2 sm:px-4 sm:py-2.5 font-medium">Найменування / S/N</th>
+                    <th className="px-3 py-2 sm:px-4 sm:py-2.5 font-medium">Категорія</th>
+                    <th className="px-3 py-2 sm:px-4 sm:py-2.5 font-medium">Відповідальний</th>
+                    <th className="px-3 py-2 sm:px-4 sm:py-2.5 font-medium">Статус</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -536,16 +536,16 @@ export function LocationDrawer({
                       const st = ASSET_STATUS_META[a.status] ?? ASSET_STATUS_META.assigned;
                       return (
                         <tr key={a.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/35">
-                          <td className="px-4 py-2.5">
+                          <td className="px-3 py-2 sm:px-4 sm:py-2.5">
                             <div className="font-medium text-slate-900 dark:text-slate-100">{a.assetName}</div>
                             {a.serialNumber && (
                               <div className="text-[11px] font-mono text-slate-500">{a.serialNumber}</div>
                             )}
                           </td>
-                          <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-300">
+                          <td className="px-3 py-2 sm:px-4 sm:py-2.5 text-xs text-slate-600 dark:text-slate-300">
                             {a.category || '—'}
                           </td>
-                          <td className="px-4 py-2.5 text-xs font-medium text-slate-800 dark:text-slate-200">
+                          <td className="px-3 py-2 sm:px-4 sm:py-2.5 text-xs font-medium text-slate-800 dark:text-slate-200">
                             {a.receivedById || a.employeeId ? (
                               <button
                                 type="button"
@@ -558,7 +558,7 @@ export function LocationDrawer({
                               '—'
                             )}
                           </td>
-                          <td className="px-4 py-2.5">
+                          <td className="px-3 py-2 sm:px-4 sm:py-2.5">
                             <StatusTag tone={st.tone}>{st.label}</StatusTag>
                           </td>
                         </tr>

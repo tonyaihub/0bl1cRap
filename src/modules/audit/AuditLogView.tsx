@@ -52,17 +52,17 @@ export function AuditLogView() {
   }, [db.AuditLog, entityFilter, actionFilter, dateFilter, search]);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="space-y-3 sm:space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:items-end sm:gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Журнал змін</h1>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
+          <p className="mt-1 hidden text-xs text-slate-500 dark:text-slate-400 sm:block sm:text-sm">
             Історія дій у режимі append-only ({filtered.length})
           </p>
         </div>
       </div>
 
-      <Card className="p-4">
+      <Card className="p-3 sm:p-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
@@ -96,7 +96,7 @@ export function AuditLogView() {
           </Card>
         ) : (
           filtered.map((entry) => (
-            <Card key={entry.id} className="space-y-2 p-4">
+            <Card key={entry.id} className="space-y-2 p-3 sm:p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -124,28 +124,28 @@ export function AuditLogView() {
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-500 dark:text-slate-400">
               <tr>
-                <th className="px-4 py-3 font-medium">Час</th>
-                <th className="px-4 py-3 font-medium">Користувач</th>
-                <th className="px-4 py-3 font-medium">Аркуш / ID</th>
-                <th className="px-4 py-3 font-medium">Дія</th>
-                <th className="px-4 py-3 text-right font-medium">Diff</th>
+                <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Час</th>
+                <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Користувач</th>
+                <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Аркуш / ID</th>
+                <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Дія</th>
+                <th className="px-3 py-2 sm:px-4 sm:py-3 text-right font-medium">Diff</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
               {filtered.map((entry) => (
                 <tr key={entry.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/35">
-                  <td className="px-4 py-3 text-xs tabular-nums text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                  <td className="px-3 py-2 sm:px-4 sm:py-3 text-xs tabular-nums text-slate-600 dark:text-slate-400 whitespace-nowrap">
                     {formatDateTimeRu(entry.timestamp)}
                   </td>
-                  <td className="px-4 py-3 text-xs font-medium text-slate-900 dark:text-slate-100">{entry.actorEmail}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-2 sm:px-4 sm:py-3 text-xs font-medium text-slate-900 dark:text-slate-100">{entry.actorEmail}</td>
+                  <td className="px-3 py-2 sm:px-4 sm:py-3">
                     <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">{entry.entityType}</div>
                     <div className="text-[11px] font-mono text-slate-500">{entry.entityId}</div>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-2 sm:px-4 sm:py-3">
                     <StatusTag tone={ACTION_META[entry.action].tone}>{ACTION_META[entry.action].label}</StatusTag>
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-3 py-2 sm:px-4 sm:py-3 text-right">
                     <Button variant="ghost" size="sm" onClick={() => setSelected(entry)}>
                       <Eye className="h-3.5 w-3.5" />
                       Перегляд
@@ -166,7 +166,7 @@ export function AuditLogView() {
         subtitle={selected ? `${selected.actorEmail} · ${formatDateTimeRu(selected.timestamp)}` : ''}
       >
         {selected && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-4">
             <div>
               <div className="mb-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">До зміни</div>
               <pre className="max-h-96 overflow-auto rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3 text-xs font-mono text-slate-700 dark:text-slate-300">

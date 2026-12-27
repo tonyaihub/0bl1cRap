@@ -55,19 +55,19 @@ export function SettingsView() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3 sm:space-y-4">
       <div>
         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
           Налаштування
         </h1>
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
+        <p className="mt-1 hidden text-xs text-slate-500 dark:text-slate-400 sm:block sm:text-sm">
           Керування модулями системи, мовою інтерфейсу та темою оформлення
         </p>
       </div>
 
       {/* Theme & Language */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Card className="p-5 flex items-center justify-between gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-4">
+        <Card className="p-3 sm:p-5 flex items-center justify-between gap-2.5 sm:gap-4">
           <div>
             <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Тема оформлення</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -89,7 +89,7 @@ export function SettingsView() {
           </Button>
         </Card>
 
-        <Card className="p-5 flex items-center justify-between gap-4">
+        <Card className="p-3 sm:p-5 flex items-center justify-between gap-2.5 sm:gap-4">
           <div>
             <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Мова інтерфейсу</h3>
           </div>
@@ -109,7 +109,7 @@ export function SettingsView() {
       </div>
 
       {/* Google Drive via Apps Script */}
-      <Card className="p-5 space-y-4">
+      <Card className="p-3 space-y-3 sm:p-5 sm:space-y-4">
         <div className="flex items-start gap-3">
           <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-500">
             <Link2 className="h-5 w-5" />
@@ -201,7 +201,7 @@ export function SettingsView() {
       </Card>
 
       {/* Module Manager */}
-      <Card className="p-5 space-y-4">
+      <Card className="p-3 space-y-3 sm:p-5 sm:space-y-4">
         <div>
           <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">Менеджер модулів</h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">

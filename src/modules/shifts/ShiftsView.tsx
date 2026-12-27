@@ -460,8 +460,8 @@ export function ShiftsView() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="space-y-3 sm:space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:items-end sm:gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
             {focusedShiftEmployeeId ? `Графік — ${getEmployeeName(focusedShiftEmployeeId)}` : 'Графік'}

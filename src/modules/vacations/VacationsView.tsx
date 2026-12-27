@@ -408,12 +408,12 @@ export function VacationsView() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3 sm:space-y-4">
       {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:items-end sm:gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Відпустки</h1>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
+          <p className="mt-1 hidden text-xs text-slate-500 dark:text-slate-400 sm:block sm:text-sm">
             Графік відпусток співробітників, включно з поточними та запланованими періодами
           </p>
         </div>
@@ -429,18 +429,18 @@ export function VacationsView() {
 
       {/* KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-        <Card className="p-4" onClick={() => setKpiModal('active')}>
+        <Card className="p-3 sm:p-4" onClick={() => setKpiModal('active')}>
           <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
             <span>Зараз у відпустці</span>
             <Palmtree className="h-4 w-4 text-emerald-500" />
           </div>
           <div className="mt-2 text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{kpis.active}</div>
         </Card>
-        <Card className="p-4" onClick={() => setKpiModal('upcoming')}>
+        <Card className="p-3 sm:p-4" onClick={() => setKpiModal('upcoming')}>
           <div className="text-xs text-slate-500 dark:text-slate-400">Заплановано</div>
           <div className="mt-2 text-2xl font-bold tabular-nums text-indigo-600 dark:text-indigo-400">{kpis.upcoming}</div>
         </Card>
-        <Card className="p-4" onClick={() => setKpiModal('nearest')}>
+        <Card className="p-3 sm:p-4" onClick={() => setKpiModal('nearest')}>
           <div className="text-xs text-slate-500 dark:text-slate-400">
             {kpis.nearestReturn ? 'Найближчий вихід' : 'Найближчий старт'}
           </div>
@@ -472,7 +472,7 @@ export function VacationsView() {
                 <Card
                   key={v.id}
                   onClick={perm.canEdit ? () => openEdit(v) : undefined}
-                  className="p-4 border-emerald-500/30 bg-emerald-500/[0.04] dark:bg-emerald-500/[0.06]"
+                  className="p-3 sm:p-4 border-emerald-500/30 bg-emerald-500/[0.04] dark:bg-emerald-500/[0.06]"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <button
@@ -511,7 +511,7 @@ export function VacationsView() {
       )}
 
       {/* Filters & View Switch */}
-      <Card className="p-4 space-y-3">
+      <Card className="p-3 space-y-2.5 sm:p-4 sm:space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
@@ -572,7 +572,7 @@ export function VacationsView() {
       {viewMode === 'timeline' ? (
         <Card className="overflow-hidden">
           {/* Timeline toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 px-3 py-2 sm:px-4 sm:py-3">
             <div className="flex items-center gap-2">
               <Button
                 variant="secondary"
@@ -640,7 +640,7 @@ export function VacationsView() {
             <div className={cn('w-full', scale === 'month' ? 'min-w-[920px]' : scale === 'quarter' ? 'min-w-[820px]' : 'min-w-[960px]')}>
               {/* Header row */}
               <div className="flex border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                <div className="w-60 shrink-0 px-4 py-2.5 border-r border-slate-200 dark:border-slate-800 sticky left-0 bg-slate-50 dark:bg-slate-800/95 z-20">
+                <div className="w-60 shrink-0 px-3 py-2 sm:px-4 sm:py-2.5 border-r border-slate-200 dark:border-slate-800 sticky left-0 bg-slate-50 dark:bg-slate-800/95 z-20">
                   Співробітник
                 </div>
                 <div className="relative flex-1 min-w-0">
@@ -690,7 +690,7 @@ export function VacationsView() {
                         hasActive && 'bg-emerald-500/[0.03]'
                       )}
                     >
-                      <div className="w-60 shrink-0 px-4 py-2.5 border-r border-slate-200 dark:border-slate-800 sticky left-0 bg-white dark:bg-slate-900 z-10 flex items-center justify-between gap-2">
+                      <div className="w-60 shrink-0 px-3 py-2 sm:px-4 sm:py-2.5 border-r border-slate-200 dark:border-slate-800 sticky left-0 bg-white dark:bg-slate-900 z-10 flex items-center justify-between gap-2">
                         <button
                           type="button"
                           onClick={() => openEmployeeModal(emp.id)}
@@ -790,7 +790,7 @@ export function VacationsView() {
           </div>
 
           {/* Legend */}
-          <div className="flex flex-wrap items-center gap-4 border-t border-slate-200 dark:border-slate-800 px-4 py-2.5 text-[11px] text-slate-600 dark:text-slate-400 bg-slate-50/50 dark:bg-slate-900/50">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-4 border-t border-slate-200 dark:border-slate-800 px-3 py-2 sm:px-4 sm:py-2.5 text-[11px] text-slate-600 dark:text-slate-400 bg-slate-50/50 dark:bg-slate-900/50">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-4 rounded-sm border border-emerald-500 bg-emerald-500/30" />
               Зараз у відпустці
@@ -835,7 +835,7 @@ export function VacationsView() {
                 const daysToStart = diffDays(today, v.startDate);
                 const daysLeft = diffDays(today, v.endDate);
                 return (
-                  <div key={v.id} className="space-y-2 px-4 py-3.5">
+                  <div key={v.id} className="space-y-2 px-3 py-2.5 sm:px-4 sm:py-3.5">
                     <div className="flex items-start justify-between gap-3">
                       <button
                         type="button"
@@ -900,14 +900,14 @@ export function VacationsView() {
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-500 dark:text-slate-400">
                 <tr>
-                  <th className="px-4 py-3 font-medium">Співробітник</th>
-                  <th className="px-4 py-3 font-medium">Тип відпустки</th>
-                  <th className="px-4 py-3 font-medium">Період</th>
-                  <th className="px-4 py-3 font-medium">Днів</th>
-                  <th className="px-4 py-3 font-medium">Термін</th>
-                  <th className="px-4 py-3 font-medium">Статус</th>
-                  <th className="px-4 py-3 font-medium">Нотатка</th>
-                  {(perm.canEdit || perm.canArchive) && <th className="px-4 py-3 text-right font-medium">Дії</th>}
+                  <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Співробітник</th>
+                  <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Тип відпустки</th>
+                  <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Період</th>
+                  <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Днів</th>
+                  <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Термін</th>
+                  <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Статус</th>
+                  <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Нотатка</th>
+                  {(perm.canEdit || perm.canArchive) && <th className="px-3 py-2 sm:px-4 sm:py-3 text-right font-medium">Дії</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -930,7 +930,7 @@ export function VacationsView() {
                           computedStatus === 'active' && 'bg-emerald-500/[0.03]'
                         )}
                       >
-                        <td className="px-4 py-3">
+                        <td className="px-3 py-2 sm:px-4 sm:py-3">
                           <button
                             type="button"
                             onClick={() => openEmployeeModal(v.employeeId)}
@@ -942,16 +942,16 @@ export function VacationsView() {
                             </div>
                           </button>
                         </td>
-                        <td className="px-4 py-3 text-xs text-slate-700 dark:text-slate-300">
+                        <td className="px-3 py-2 sm:px-4 sm:py-3 text-xs text-slate-700 dark:text-slate-300">
                           {VACATION_TYPE_LABELS[v.vacationType]}
                         </td>
-                        <td className="px-4 py-3 text-xs tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                        <td className="px-3 py-2 sm:px-4 sm:py-3 text-xs tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
                           {formatDateRu(v.startDate)} — {formatDateRu(v.endDate)}
                         </td>
-                        <td className="px-4 py-3 text-xs font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                        <td className="px-3 py-2 sm:px-4 sm:py-3 text-xs font-semibold tabular-nums text-slate-900 dark:text-slate-100">
                           {days}
                         </td>
-                        <td className="px-4 py-3 text-xs tabular-nums whitespace-nowrap">
+                        <td className="px-3 py-2 sm:px-4 sm:py-3 text-xs tabular-nums whitespace-nowrap">
                           {computedStatus === 'active' ? (
                             <span className="font-medium text-emerald-600 dark:text-emerald-400">
                               {daysLeft === 0 ? 'Останній день' : `Залишилось ${daysLeft + 1} дн.`}
@@ -962,14 +962,14 @@ export function VacationsView() {
                             <span className="text-slate-400">—</span>
                           )}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-3 py-2 sm:px-4 sm:py-3">
                           <StatusBadge status={computedStatus} />
                         </td>
-                        <td className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400 max-w-xs truncate">
+                        <td className="px-3 py-2 sm:px-4 sm:py-3 text-xs text-slate-500 dark:text-slate-400 max-w-xs truncate">
                           {v.note || '—'}
                         </td>
                         {(perm.canEdit || perm.canArchive) && (
-                          <td className="px-4 py-3 text-right">
+                          <td className="px-3 py-2 sm:px-4 sm:py-3 text-right">
                             <div className="inline-flex items-center gap-1">
                               {perm.canEdit && (
                                 <Button variant="ghost" size="sm" onClick={() => openEdit(v)} title="Редагувати">

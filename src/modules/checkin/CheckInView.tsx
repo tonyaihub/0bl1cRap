@@ -161,12 +161,12 @@ export function CheckInView() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3 sm:space-y-4">
       <div>
         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
           Сьогодні — {formatDateRu(today)}
         </h1>
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
+        <p className="mt-1 hidden text-xs text-slate-500 dark:text-slate-400 sm:block sm:text-sm">
           Швидка відмітка локації та виду робіт. Можна додати кілька записів за один день.
         </p>
       </div>
@@ -294,7 +294,7 @@ export function CheckInView() {
 
         {/* Right side: My today + Supervisor live feed */}
         <div className="xl:col-span-7 space-y-6">
-          <Card className="p-4 sm:p-5">
+          <Card className="p-3 sm:p-5">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">Мої дії за сьогодні</h2>
               <span className="text-xs font-medium tabular-nums text-slate-500 dark:text-slate-400">
@@ -308,7 +308,7 @@ export function CheckInView() {
                 myTodayLogs.map((dl) => (
                   <div
                     key={dl.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 px-4 py-3"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 px-3 py-2 sm:px-4 sm:py-3"
                   >
                     <div className="min-w-0">
                       <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -364,7 +364,7 @@ export function CheckInView() {
           </Card>
 
           {/* Supervisor feed */}
-          <Card className="p-4 space-y-4 sm:p-5">
+          <Card className="p-3 space-y-3 sm:p-5 sm:space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
@@ -413,11 +413,11 @@ export function CheckInView() {
               <table className="w-full text-left text-sm">
                 <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-500 dark:text-slate-400">
                   <tr>
-                    <th className="px-4 py-2.5 font-medium">Співробітник</th>
-                    <th className="px-4 py-2.5 font-medium">Локація / дія</th>
-                    <th className="px-4 py-2.5 font-medium">Час</th>
-                    <th className="px-4 py-2.5 font-medium">Статус</th>
-                    {(perm.canEdit || perm.canArchive) && <th className="px-4 py-2.5 text-right font-medium">Дії</th>}
+                    <th className="px-3 py-2 sm:px-4 sm:py-2.5 font-medium">Співробітник</th>
+                    <th className="px-3 py-2 sm:px-4 sm:py-2.5 font-medium">Локація / дія</th>
+                    <th className="px-3 py-2 sm:px-4 sm:py-2.5 font-medium">Час</th>
+                    <th className="px-3 py-2 sm:px-4 sm:py-2.5 font-medium">Статус</th>
+                    {(perm.canEdit || perm.canArchive) && <th className="px-3 py-2 sm:px-4 sm:py-2.5 text-right font-medium">Дії</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -430,7 +430,7 @@ export function CheckInView() {
                   ) : (
                     feedLogs.map((dl) => (
                       <tr key={dl.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/35">
-                        <td className="px-4 py-3">
+                        <td className="px-3 py-2 sm:px-4 sm:py-3">
                           <button
                             type="button"
                             onClick={() => openEmployeeModal(dl.employeeId)}
@@ -442,17 +442,17 @@ export function CheckInView() {
                             </span>
                           </button>
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-3 py-2 sm:px-4 sm:py-3">
                           <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">{getLocationName(dl.locationId)}</div>
                           <div className="text-xs text-slate-500 dark:text-slate-400">
                             {getActionName(dl.actionId)}
                             {dl.comment ? ` · ${dl.comment}` : ''}
                           </div>
                         </td>
-                        <td className="px-4 py-3 text-xs tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                        <td className="px-3 py-2 sm:px-4 sm:py-3 text-xs tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
                           {dl.startTime}–{dl.endTime} ({dl.hours} год)
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-3 py-2 sm:px-4 sm:py-3">
                           {dl.status === 'completed' ? (
                             <StatusTag tone="emerald">Завершено</StatusTag>
                           ) : (
@@ -460,7 +460,7 @@ export function CheckInView() {
                           )}
                         </td>
                         {(perm.canEdit || perm.canArchive) && (
-                          <td className="px-4 py-3 text-right">
+                          <td className="px-3 py-2 sm:px-4 sm:py-3 text-right">
                             <div className="inline-flex items-center gap-1">
                               {perm.canEdit && (
                                 <Button

@@ -371,9 +371,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* Content */}
-        <main className="flex flex-1 flex-col overflow-y-auto overscroll-contain px-3 pb-28 pt-4 sm:px-5 sm:pt-5 lg:px-8 lg:pb-6">
+        <main className="flex flex-1 flex-col overflow-y-auto overscroll-contain px-2.5 pb-24 pt-2.5 sm:px-5 sm:pb-28 sm:pt-5 lg:px-8 lg:pb-6">
           <div className="mx-auto w-full max-w-[1440px] flex-1">{children}</div>
-          <footer className="mx-auto mt-8 w-full max-w-[1440px] border-t border-slate-200 pt-4 pb-1 text-center text-[11px] text-slate-500 dark:border-slate-800/80 dark:text-slate-400">
+          <footer className="mx-auto mt-4 w-full max-w-[1440px] border-t border-slate-200 pt-3 pb-1 text-center text-[11px] text-slate-500 dark:border-slate-800/80 dark:text-slate-400 sm:mt-8 sm:pt-4">
             <div>Created by Tony K.</div>
             <div className="mt-0.5 tabular-nums">© {new Date().getFullYear()}</div>
           </footer>

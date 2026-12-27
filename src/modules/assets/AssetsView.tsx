@@ -127,11 +127,11 @@ export function AssetsView() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="space-y-3 sm:space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:items-end sm:gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Майно</h1>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
+          <p className="mt-1 hidden text-xs text-slate-500 dark:text-slate-400 sm:block sm:text-sm">
             Облік техніки, інструменту, палива etc.
           </p>
         </div>
@@ -145,7 +145,7 @@ export function AssetsView() {
         </div>
       </div>
 
-      <Card className="p-4">
+      <Card className="p-3 sm:p-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
@@ -171,7 +171,7 @@ export function AssetsView() {
         ) : (
           <div className="divide-y divide-slate-200 dark:divide-slate-800">
             {filtered.map((a) => (
-              <div key={a.id} className="space-y-2 px-4 py-3.5">
+              <div key={a.id} className="space-y-2 px-3 py-2.5 sm:px-4 sm:py-3.5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -241,26 +241,26 @@ export function AssetsView() {
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-500 dark:text-slate-400">
               <tr>
-                <th className="px-4 py-3 font-medium">Найменування / S/N</th>
-                <th className="px-4 py-3 font-medium">Категорія</th>
-                <th className="px-4 py-3 font-medium">Видав</th>
-                <th className="px-4 py-3 font-medium">Прийняв</th>
-                <th className="px-4 py-3 font-medium">Локація</th>
-                <th className="px-4 py-3 font-medium">Видано / Повернуто</th>
-                <th className="px-4 py-3 font-medium">Стан</th>
-                <th className="px-4 py-3 font-medium">Статус</th>
-                {(perm.canEdit || perm.canArchive) && <th className="px-4 py-3 text-right font-medium">Дії</th>}
+                <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Найменування / S/N</th>
+                <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Категорія</th>
+                <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Видав</th>
+                <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Прийняв</th>
+                <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Локація</th>
+                <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Видано / Повернуто</th>
+                <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Стан</th>
+                <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Статус</th>
+                {(perm.canEdit || perm.canArchive) && <th className="px-3 py-2 sm:px-4 sm:py-3 text-right font-medium">Дії</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
               {filtered.map((a) => (
                 <tr key={a.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/35">
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-2 sm:px-4 sm:py-3">
                     <div className="font-semibold text-slate-900 dark:text-slate-100">{a.assetName}</div>
                     <div className="text-xs font-mono text-slate-500">{a.serialNumber || '—'}</div>
                   </td>
-                  <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">{a.category}</td>
-                  <td className="px-4 py-3 text-xs font-medium text-slate-800 dark:text-slate-200">
+                  <td className="px-3 py-2 sm:px-4 sm:py-3 text-xs text-slate-600 dark:text-slate-300">{a.category}</td>
+                  <td className="px-3 py-2 sm:px-4 sm:py-3 text-xs font-medium text-slate-800 dark:text-slate-200">
                     {a.issuedById ? (
                       <button
                         type="button"
@@ -273,7 +273,7 @@ export function AssetsView() {
                       '—'
                     )}
                   </td>
-                  <td className="px-4 py-3 text-xs font-medium text-slate-800 dark:text-slate-200">
+                  <td className="px-3 py-2 sm:px-4 sm:py-3 text-xs font-medium text-slate-800 dark:text-slate-200">
                     {a.receivedById || a.employeeId ? (
                       <button
                         type="button"
@@ -286,7 +286,7 @@ export function AssetsView() {
                       '—'
                     )}
                   </td>
-                  <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
+                  <td className="px-3 py-2 sm:px-4 sm:py-3 text-xs text-slate-600 dark:text-slate-300">
                     {a.locationId ? (
                       <span className="inline-flex items-center gap-1">
                         <MapPin className="h-3 w-3 shrink-0 text-slate-400" />
@@ -296,15 +296,15 @@ export function AssetsView() {
                       '—'
                     )}
                   </td>
-                  <td className="px-4 py-3 text-xs tabular-nums text-slate-600 dark:text-slate-400">
+                  <td className="px-3 py-2 sm:px-4 sm:py-3 text-xs tabular-nums text-slate-600 dark:text-slate-400">
                     {formatDateRu(a.assignedAt)} / {a.returnedAt ? formatDateRu(a.returnedAt) : '—'}
                   </td>
-                  <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">{COND_LABELS[a.condition]}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-2 sm:px-4 sm:py-3 text-xs text-slate-600 dark:text-slate-300">{COND_LABELS[a.condition]}</td>
+                  <td className="px-3 py-2 sm:px-4 sm:py-3">
                     <StatusTag tone={STATUS_META[a.status].tone}>{STATUS_META[a.status].label}</StatusTag>
                   </td>
                   {(perm.canEdit || perm.canArchive) && (
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-3 py-2 sm:px-4 sm:py-3 text-right">
                       <div className="inline-flex items-center gap-1">
                         {perm.canEdit && a.status === 'assigned' && (
                           <Button variant="ghost" size="sm" onClick={() => markReturned(a)} title="Позначити повернення">
