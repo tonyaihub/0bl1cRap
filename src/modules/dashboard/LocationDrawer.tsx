@@ -277,7 +277,7 @@ export function LocationDrawer({
               </div>
             )}
             <div className={!location.address?.trim() ? 'sm:col-span-2' : undefined}>
-              <div className="text-xs text-slate-500 dark:text-slate-400">Відповідальний керівник</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400">Відповідальний</div>
               <div className="mt-1 flex items-center gap-2">
                 {location.managerId ? (
                   <>
