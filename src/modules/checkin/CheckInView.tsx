@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Clock, Pencil, Trash2 } from 'lucide-react';
+import { CheckCircle2, Clock, Pencil, Trash2, X } from 'lucide-react';
 import { DailyLog } from '../../core/types';
 import { useApp } from '../../core/appContext';
 import { canAccessEmployeeByScope } from '../../core/permissions';
@@ -178,11 +178,29 @@ export function CheckInView() {
             <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
               {editingLog ? 'Редагування відмітки' : 'Нова відмітка'}
             </h2>
-            {editingLog && (
-              <Button variant="ghost" size="sm" onClick={() => setEditingLog(null)}>
-                Скинути
-              </Button>
-            )}
+            <div className="flex items-center gap-1">
+              {editingLog && (
+                <Button variant="ghost" size="sm" onClick={() => setEditingLog(null)}>
+                  Скинути
+                </Button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingLog(null);
+                  setSelectedLocId(myLocations[0]?.id ?? '');
+                  setSelectedActionId(availableActions[0]?.id ?? '');
+                  setStartTime('09:00');
+                  setEndTime('17:00');
+                  setStatus('in_progress');
+                  setComment('');
+                }}
+                className="grid h-9 w-9 place-items-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                aria-label="Закрити"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
           </div>
 
           {!perm.canCreate && !editingLog ? (
