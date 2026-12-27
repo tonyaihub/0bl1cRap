@@ -215,6 +215,7 @@ export function createSeedDatabase(): DatabaseState {
     { id: 'emp-22', code: 'T-022', fullName: 'Мельников Денис Романович', email: 'd.melnikov@sy5.com', phone: '+380 (93) 301-74-65', departmentId: 'dep-serv', roleTitle: 'Технік виїзної групи', managerId: 'emp-10', status: 'business_trip', hireDate: '2024-09-02', tags: '', notes: 'Відрядження до Львова', allowedLocationIds: 'loc-4', pinCode: '2122', ...makeBase() },
     { id: 'emp-23', code: 'T-023', fullName: 'Ковальов Ілля Костянтинович', email: 'i.kovalev@sy5.com', phone: '+380 (50) 557-90-14', departmentId: 'dep-prod', roleTitle: 'Монтажник', managerId: 'emp-02', status: 'active', hireDate: '2024-10-10', tags: '', notes: 'Очікує призначення на зміну', allowedLocationIds: 'loc-1,loc-2', pinCode: '2123', ...makeBase() },
     { id: 'emp-24', code: 'T-024', fullName: 'Нікітіна Поліна Дмитрівна', email: 'p.nikitina@sy5.com', phone: '+380 (67) 802-61-33', departmentId: 'dep-ops', roleTitle: 'Аудитор процесів', managerId: 'emp-01', status: 'active', hireDate: '2024-11-01', tags: '', notes: 'Внутрішній аудит і звітність', allowedLocationIds: '*', pinCode: '2124', ...makeBase() },
+    { id: 'emp-test', code: 'T-TEST', fullName: 'Тестовий', email: 'test@sy5.com', phone: '', departmentId: 'dep-ops', roleTitle: 'Адміністратор (тест)', managerId: '', status: 'active', hireDate: '2024-01-01', tags: '', notes: 'Тестовий акаунт', allowedLocationIds: '*', pinCode: '0000', ...makeBase() },
   ];
 
   const locations: LocationItem[] = [
@@ -423,6 +424,7 @@ export function createSeedDatabase(): DatabaseState {
     { id: 'ur-4', employeeId: 'emp-04', email: 'a.lebedeva@sy5.com', systemRole: 'hr', allowedModules: '*', allowedLocationIds: '*', isActive: true, ...makeBase() },
     { id: 'ur-5', employeeId: 'emp-05', email: 's.novikov@sy5.com', systemRole: 'employee', allowedModules: 'Dashboard,DailyLogs,Shifts,Assets,Vacations', allowedLocationIds: 'loc-1,loc-2', isActive: true, ...makeBase() },
     { id: 'ur-6', employeeId: 'emp-24', email: 'p.nikitina@sy5.com', systemRole: 'viewer', allowedModules: '*', allowedLocationIds: '*', isActive: true, ...makeBase() },
+    { id: 'ur-test', employeeId: 'emp-test', email: 'test@sy5.com', systemRole: 'admin', allowedModules: '*', allowedLocationIds: '*', isActive: true, ...makeBase() },
   ];
 
   const auditLog: AuditLogEntry[] = [
