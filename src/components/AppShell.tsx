@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   LayoutDashboard,
   ClipboardCheck,
@@ -19,6 +19,7 @@ import {
   Database,
   LogOut,
   Settings2,
+  Layers,
 } from 'lucide-react';
 import { useApp } from '../core/appContext';
 import { MODULE_REGISTRY, isModuleEnabled } from '../core/moduleRegistry';
@@ -99,17 +100,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
-  const [dailyShiftOpen, setDailyShiftOpen] = useState(true);
+  const [dailyShiftOpen, setDailyShiftOpen] = useState(false);
+  const openedForRef = useRef<string | null>(null);
+  const [now, setNow] = useState(new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    const email = session?.email;
+    if (!email || email === 'guest@sy5.com') return;
+    if (openedForRef.current === email) return;
+    const key = `dailyShiftShown:${email}`;
+    if (typeof window !== 'undefined' && window.localStorage.getItem(key)) {
+      openedForRef.current = email;
+      return;
+    }
+    openedForRef.current = email;
+    setDailyShiftOpen(true);
+  }, [session?.email]);
 
   const handleDailyShiftDone = () => {
+    const email = session?.email;
+    if (email && typeof window !== 'undefined') {
+      window.localStorage.setItem(`dailyShiftShown:${email}`, '1');
+    }
     setDailyShiftOpen(false);
   };
 
   const visibleModules = MODULE_REGISTRY.filter((m) => {
     if (m.id === 'checkin') return false;
+    if (m.id === 'settings') return false;
     if (!isModuleEnabled(settings.enabledModules, m)) return false;
     if (m.id === 'admin') return can('AdminPanel').canManage;
-    if (m.id === 'dashboard' || m.id === 'settings') return true;
+    if (m.id === 'dashboard') return true;
     return m.permissions.some((p) => can(p).canView);
   });
 
@@ -172,11 +197,39 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const sidebarContent = (
     <div className="flex h-full flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-      <div className="flex h-16 shrink-0 items-center justify-between px-4 sm:px-5">
-        <span className="whitespace-nowrap font-display text-lg font-extrabold tracking-tight text-slate-900 dark:text-slate-100">
-          {t(settings.locale, 'appName')}
-        </span>
-        <div className="flex items-center gap-1.5">
+      <div className="flex h-16 shrink-0 items-center justify-between gap-2 px-4 sm:px-5">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
+            <Layers className="h-5 w-5" />
+          </span>
+          <div className="min-w-0 flex flex-col">
+            <span className="truncate font-display text-base font-extrabold tracking-tight text-slate-900 dark:text-slate-100">
+              {t(settings.locale, 'appName')}
+            </span>
+            <span className="truncate text-[11px] text-slate-500 dark:text-slate-400">система обліку</span>
+          </div>
+        </div>
+        <div className="flex shrink-0 flex-col items-center">
+          <span className="text-sm font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+            {now.toLocaleTimeString(settings.locale === 'ru' ? 'ru-RU' : settings.locale === 'en' ? 'en-US' : 'uk-UA', { hour: '2-digit', minute: '2-digit' })}
+          </span>
+          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+            {now.toLocaleDateString(settings.locale === 'ru' ? 'ru-RU' : settings.locale === 'en' ? 'en-US' : 'uk-UA', { day: 'numeric', month: 'long' })}
+          </span>
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveRoute('settings');
+              setMobileMenuOpen(false);
+            }}
+            title="Налаштування"
+            className="grid h-9 w-9 place-items-center rounded-xl text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+            aria-label="Налаштування"
+          >
+            <Settings className="h-[18px] w-[18px]" />
+          </button>
           <Button
             variant="primary"
             size="sm"

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Plus, Search, RotateCcw, Trash2, MapPin } from 'lucide-react';
-import { Asset, AssetCondition, AssetStatus } from '../../core/types';
+import { Asset, AssetCondition, AssetStatus, AssetUnit } from '../../core/types';
 import { useApp } from '../../core/appContext';
 import { Button, Card, ConfirmDialog, Field, Input, Modal, Select, StatusTag } from '../../core/ui';
 import { formatDateRu, formatShortName, nowIso, todayIso, uid } from '../../core/utils';
@@ -17,6 +17,13 @@ const COND_LABELS: Record<AssetCondition, string> = {
   good: 'Хороший',
   fair: 'Задовільний',
   damaged: 'Пошкоджено',
+};
+
+const UNIT_LABELS: Record<AssetUnit, string> = {
+  pcs: 'Штука',
+  l: 'Літр',
+  kg: 'Кілограм',
+  m: 'Метр',
 };
 
 export function AssetsView() {
@@ -73,6 +80,8 @@ export function AssetsView() {
       returnedAt: '',
       condition: 'new',
       status: 'assigned',
+      quantity: 1,
+      unit: 'pcs',
     });
     setModalOpen(true);
   };
@@ -86,7 +95,7 @@ export function AssetsView() {
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     const record: Asset = editing
-      ? { ...editing, ...(form as Asset), locationId: form.locationId ?? '' }
+      ? { ...editing, ...(form as Asset), locationId: form.locationId ?? '', quantity: form.quantity ?? editing.quantity ?? 1, unit: (form.unit as AssetUnit) ?? editing.unit ?? 'pcs' }
       : {
           id: uid('ast'),
           employeeId: form.receivedById ?? '',
@@ -96,6 +105,8 @@ export function AssetsView() {
           assetName: form.assetName ?? '',
           category: form.category ?? '',
           serialNumber: form.serialNumber ?? '',
+          quantity: form.quantity ?? 1,
+          unit: (form.unit as AssetUnit) ?? 'pcs',
           assignedAt: form.assignedAt ?? todayIso(),
           returnedAt: form.returnedAt ?? '',
           condition: (form.condition as AssetCondition) ?? 'good',
@@ -193,6 +204,12 @@ export function AssetsView() {
 
                 <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs text-slate-600 dark:text-slate-400">
                   <div className="truncate">
+                    <span className="text-slate-500 dark:text-slate-500">Кількість: </span>
+                    <span className="font-medium text-slate-800 dark:text-slate-200">
+                      {a.quantity ?? 1} {UNIT_LABELS[(a.unit as AssetUnit) ?? 'pcs']}
+                    </span>
+                  </div>
+                  <div className="truncate">
                     <span className="text-slate-500 dark:text-slate-500">Прийняв: </span>
                     <span className="font-medium text-slate-800 dark:text-slate-200">
                       {a.receivedById || a.employeeId ? getEmployeeName(a.receivedById || a.employeeId) : '—'}
@@ -220,6 +237,7 @@ export function AssetsView() {
               <tr>
                 <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Найменування</th>
                 <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Категорія</th>
+                <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Кількість</th>
                 <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Прийняв</th>
                 <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Локація</th>
                 <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Видано / Повернуто</th>
@@ -240,6 +258,9 @@ export function AssetsView() {
                     <div className="font-semibold text-slate-900 dark:text-slate-100">{a.assetName}</div>
                   </td>
                   <td className="px-3 py-2 sm:px-4 sm:py-3 text-xs text-slate-600 dark:text-slate-300">{a.category}</td>
+                  <td className="px-3 py-2 sm:px-4 sm:py-3 text-xs tabular-nums text-slate-600 dark:text-slate-300">
+                    {a.quantity ?? 1} {UNIT_LABELS[(a.unit as AssetUnit) ?? 'pcs']}
+                  </td>
                   <td className="px-3 py-2 sm:px-4 sm:py-3 text-xs font-medium text-slate-800 dark:text-slate-200">
                     {a.receivedById || a.employeeId ? (
                       <button
@@ -295,6 +316,18 @@ export function AssetsView() {
             </Field>
             <Field label="Серійний номер">
               <Input value={form.serialNumber ?? ''} onChange={(e) => setForm({ ...form, serialNumber: e.target.value })} />
+            </Field>
+            <Field label="Кількість">
+              <Input type="number" min={1} value={form.quantity ?? 1} onChange={(e) => setForm({ ...form, quantity: Number(e.target.value) || 1 })} />
+            </Field>
+            <Field label="Одиниця виміру">
+              <Select value={(form.unit as AssetUnit) ?? 'pcs'} onChange={(e) => setForm({ ...form, unit: e.target.value as AssetUnit })}>
+                {Object.entries(UNIT_LABELS).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </Select>
             </Field>
             <Field label="Видав">
               <Select value={form.issuedById ?? ''} onChange={(e) => setForm({ ...form, issuedById: e.target.value })}>
