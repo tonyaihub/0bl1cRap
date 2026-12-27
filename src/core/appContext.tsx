@@ -19,6 +19,8 @@ import {
   saveSettings,
 } from './storage';
 import { validateRecord } from './schemas';
+import { getShiftDefinitions } from './shiftTypes';
+import { getLocationTypeLabel } from './locationTypes';
 import { eventBus } from './eventBus';
 import { EffectivePermission, getModulePermission } from './permissions';
 import { formatShortName, nowIso, uid } from './utils';
@@ -153,6 +155,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     () => ({
       departmentLabel: (departmentId: string) =>
         dbRef.current.Dictionaries.find((d) => d.id === departmentId)?.label ?? '',
+      employeeLabel: (employeeId: string) =>
+        dbRef.current.Employees.find((e) => e.id === employeeId)?.fullName ?? '',
+      locationLabel: (locationId: string) =>
+        dbRef.current.Locations.find((l) => l.id === locationId)?.name ?? '',
+      actionLabel: (actionId: string) =>
+        dbRef.current.Actions.find((a) => a.id === actionId)?.name ?? '',
+      dictionaryLabel: (dictType, key: string) =>
+        dbRef.current.Dictionaries.find(
+          (d) => !d.isArchived && d.dictType === dictType && (d.key === key || d.id === key)
+        )?.label ?? '',
+      shiftTypeLabel: (key: string) =>
+        getShiftDefinitions(dbRef.current.Dictionaries).find((s) => s.key === key)?.label ?? '',
+      locationTypeLabel: (key: string) =>
+        getLocationTypeLabel(key, dbRef.current.Dictionaries),
     }),
     []
   );
