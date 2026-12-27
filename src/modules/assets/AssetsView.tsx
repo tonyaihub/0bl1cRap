@@ -139,7 +139,7 @@ export function AssetsView() {
           {perm.canCreate && (
             <Button variant="primary" size="sm" onClick={openCreate}>
               <Plus className="h-4 w-4" />
-              Видати актив
+              Видати майно
             </Button>
           )}
         </div>
