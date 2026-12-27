@@ -81,6 +81,8 @@ export type AssetCondition = 'new' | 'good' | 'fair' | 'damaged';
 
 export interface Asset extends BaseEntity {
   employeeId: string;
+  issuedById?: string;
+  receivedById?: string;
   locationId?: string;
   assetName: string;
   category: string;

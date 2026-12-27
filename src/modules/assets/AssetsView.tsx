@@ -50,7 +50,8 @@ export function AssetsView() {
         a.assetName.toLowerCase().includes(q) ||
         a.serialNumber.toLowerCase().includes(q) ||
         a.category.toLowerCase().includes(q) ||
-        getEmployeeName(a.employeeId).toLowerCase().includes(q) ||
+        getEmployeeName(a.issuedById ?? '').toLowerCase().includes(q) ||
+        getEmployeeName(a.receivedById ?? a.employeeId).toLowerCase().includes(q) ||
         (a.locationId ? getLocationName(a.locationId).toLowerCase().includes(q) : false)
       );
     });
@@ -58,8 +59,12 @@ export function AssetsView() {
 
   const openCreate = () => {
     setEditing(null);
+    const selfId = db.Employees.find((e) => !e.isArchived && e.id === session.employeeId)?.id;
+    const firstEmpId = db.Employees.find((e) => !e.isArchived)?.id ?? '';
     setForm({
-      employeeId: db.Employees[0]?.id ?? '',
+      employeeId: firstEmpId,
+      issuedById: selfId ?? firstEmpId,
+      receivedById: firstEmpId,
       locationId: '',
       assetName: '',
       category: categories[0]?.label ?? 'Електроінструмент',
@@ -84,7 +89,9 @@ export function AssetsView() {
       ? { ...editing, ...(form as Asset), locationId: form.locationId ?? '' }
       : {
           id: uid('ast'),
-          employeeId: form.employeeId ?? '',
+          employeeId: form.receivedById ?? '',
+          issuedById: form.issuedById ?? '',
+          receivedById: form.receivedById ?? '',
           locationId: form.locationId ?? '',
           assetName: form.assetName ?? '',
           category: form.category ?? '',
@@ -162,7 +169,8 @@ export function AssetsView() {
               <tr>
                 <th className="px-4 py-3 font-medium">Найменування / S/N</th>
                 <th className="px-4 py-3 font-medium">Категорія</th>
-                <th className="px-4 py-3 font-medium">Співробітник</th>
+                <th className="px-4 py-3 font-medium">Видав</th>
+                <th className="px-4 py-3 font-medium">Прийняв</th>
                 <th className="px-4 py-3 font-medium">Локація</th>
                 <th className="px-4 py-3 font-medium">Видано / Повернуто</th>
                 <th className="px-4 py-3 font-medium">Стан</th>
@@ -179,13 +187,26 @@ export function AssetsView() {
                   </td>
                   <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">{a.category}</td>
                   <td className="px-4 py-3 text-xs font-medium text-slate-800 dark:text-slate-200">
-                    {a.employeeId ? (
+                    {a.issuedById ? (
                       <button
                         type="button"
-                        onClick={() => openEmployeeModal(a.employeeId)}
+                        onClick={() => openEmployeeModal(a.issuedById ?? '')}
                         className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer text-left"
                       >
-                        {getEmployeeName(a.employeeId)}
+                        {getEmployeeName(a.issuedById)}
+                      </button>
+                    ) : (
+                      '—'
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-xs font-medium text-slate-800 dark:text-slate-200">
+                    {a.receivedById || a.employeeId ? (
+                      <button
+                        type="button"
+                        onClick={() => openEmployeeModal(a.receivedById || a.employeeId)}
+                        className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer text-left"
+                      >
+                        {getEmployeeName(a.receivedById || a.employeeId)}
                       </button>
                     ) : (
                       '—'
@@ -256,8 +277,24 @@ export function AssetsView() {
             <Field label="Серійний номер">
               <Input value={form.serialNumber ?? ''} onChange={(e) => setForm({ ...form, serialNumber: e.target.value })} />
             </Field>
-            <Field label="Співробітник">
-              <Select value={form.employeeId ?? ''} onChange={(e) => setForm({ ...form, employeeId: e.target.value })}>
+            <Field label="Видав">
+              <Select value={form.issuedById ?? ''} onChange={(e) => setForm({ ...form, issuedById: e.target.value })}>
+                <option value="">— не вказано —</option>
+                {db.Employees.filter((e) => !e.isArchived).map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {formatShortName(e.fullName)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Прийняв">
+              <Select
+                value={form.receivedById ?? form.employeeId ?? ''}
+                onChange={(e) =>
+                  setForm({ ...form, receivedById: e.target.value, employeeId: e.target.value })
+                }
+              >
+                <option value="">— не вказано —</option>
                 {db.Employees.filter((e) => !e.isArchived).map((e) => (
                   <option key={e.id} value={e.id}>
                     {formatShortName(e.fullName)}

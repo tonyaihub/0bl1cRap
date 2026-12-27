@@ -210,7 +210,9 @@ export function buildFirestorePayload(
     case 'Assets': {
       const payload: Record<string, unknown> = {
         ...base,
-        employeeId: clampStr(rawRecord.employeeId, 128, ''),
+        employeeId: clampStr(rawRecord.receivedById ?? rawRecord.employeeId, 128, ''),
+        issuedById: clampStr(rawRecord.issuedById, 128, ''),
+        receivedById: clampStr(rawRecord.receivedById ?? rawRecord.employeeId, 128, ''),
         assetName: clampStr(rawRecord.assetName, 200, 'Майно').trim() || 'Майно',
         category: clampStr(rawRecord.category, 120, 'other').trim() || 'other',
         serialNumber: clampStr(rawRecord.serialNumber, 120, ''),

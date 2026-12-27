@@ -131,7 +131,7 @@ service cloud.firestore {
       return hasValidBaseFields(data)
         && data.id == docId
         && data.keys().hasAll(['id', 'employeeId', 'assetName', 'category', 'serialNumber', 'assignedAt', 'returnedAt', 'condition', 'status', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt'])
-        && data.keys().hasOnly(['id', 'employeeId', 'locationId', 'assetName', 'category', 'serialNumber', 'assignedAt', 'returnedAt', 'condition', 'status', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt'])
+        && data.keys().hasOnly(['id', 'employeeId', 'issuedById', 'receivedById', 'locationId', 'assetName', 'category', 'serialNumber', 'assignedAt', 'returnedAt', 'condition', 'status', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt'])
         && data.employeeId is string && data.employeeId.size() <= 128
         && isOptionalString(data, 'locationId', 128)
         && data.assetName is string && data.assetName.size() >= 1 && data.assetName.size() <= 200
@@ -316,7 +316,7 @@ service cloud.firestore {
       allow create: if isAdmin() && isValidId(assetId) && isValidAsset(incoming(), assetId);
       allow update: if isAdmin() && isValidId(assetId) && isValidAsset(incoming(), assetId)
         && incoming().id == existing().id
-        && incoming().diff(existing()).affectedKeys().hasOnly(['employeeId', 'locationId', 'assetName', 'category', 'serialNumber', 'assignedAt', 'returnedAt', 'condition', 'status', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['employeeId', 'issuedById', 'receivedById', 'locationId', 'assetName', 'category', 'serialNumber', 'assignedAt', 'returnedAt', 'condition', 'status', 'version', 'updatedAt', 'updatedBy', 'isArchived', 'serverUpdatedAt']);
       allow delete: if isAdmin() && isValidId(assetId);
     }
 

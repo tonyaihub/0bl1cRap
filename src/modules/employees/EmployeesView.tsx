@@ -669,7 +669,7 @@ export function EmployeesView() {
 
             {detailTab === 'assets' && (
               <div className="space-y-2">
-                {db.Assets.filter((a) => !a.isArchived && a.employeeId === detailEmp.id).map((a) => (
+                {db.Assets.filter((a) => !a.isArchived && (a.receivedById || a.employeeId) === detailEmp.id).map((a) => (
                   <div key={a.id} className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-slate-800 px-3.5 py-2.5 text-xs">
                     <div>
                       <div className="font-medium text-slate-900 dark:text-slate-100">{a.assetName}</div>
@@ -678,7 +678,7 @@ export function EmployeesView() {
                     <StatusTag tone={a.status === 'assigned' ? 'emerald' : 'slate'}>{a.status === 'assigned' ? 'Видано' : a.status}</StatusTag>
                   </div>
                 ))}
-                {db.Assets.filter((a) => !a.isArchived && a.employeeId === detailEmp.id).length === 0 && (
+                {db.Assets.filter((a) => !a.isArchived && (a.receivedById || a.employeeId) === detailEmp.id).length === 0 && (
                   <p className="text-sm text-slate-500">Виданого майна немає</p>
                 )}
               </div>

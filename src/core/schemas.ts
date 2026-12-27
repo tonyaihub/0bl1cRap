@@ -44,6 +44,8 @@ export const shiftSchema = z.object({
 export const assetSchema = z.object({
   ...baseFields,
   employeeId: z.string(),
+  issuedById: z.string().optional(),
+  receivedById: z.string().optional(),
   locationId: z.string().optional(),
   assetName: z.string().min(2, 'Вкажіть назву'),
   category: z.string().min(1),
@@ -193,7 +195,7 @@ export const SHEET_SCHEMAS: Record<SheetName, z.ZodTypeAny> = {
 export const SHEET_COLUMNS: Record<SheetName, string[]> = {
   Employees: ['id', 'code', 'fullName', 'rank', 'callsign', 'birthDate', 'email', 'phone', 'departmentId', 'roleTitle', 'managerId', 'status', 'hireDate', 'tags', 'notes', 'allowedLocationIds', 'pinCode', 'version', 'updatedAt', 'updatedBy', 'isArchived'],
   Shifts: ['id', 'employeeId', 'date', 'shiftType', 'plannedHours', 'actualHours', 'status', 'locationId', 'note', 'version', 'updatedAt', 'updatedBy', 'isArchived'],
-  Assets: ['id', 'employeeId', 'locationId', 'assetName', 'category', 'serialNumber', 'assignedAt', 'returnedAt', 'condition', 'status', 'version', 'updatedAt', 'updatedBy', 'isArchived'],
+  Assets: ['id', 'employeeId', 'issuedById', 'receivedById', 'locationId', 'assetName', 'category', 'serialNumber', 'assignedAt', 'returnedAt', 'condition', 'status', 'version', 'updatedAt', 'updatedBy', 'isArchived'],
   Vacations: ['id', 'employeeId', 'vacationType', 'startDate', 'endDate', 'daysCount', 'status', 'note', 'version', 'updatedAt', 'updatedBy', 'isArchived'],
   Dictionaries: ['id', 'dictType', 'key', 'label', 'color', 'sortOrder', 'isActive', 'unit', 'version', 'updatedAt', 'updatedBy', 'isArchived'],
   AuditLog: ['id', 'timestamp', 'actorEmail', 'entityType', 'entityId', 'action', 'beforeJson', 'afterJson'],

@@ -546,13 +546,13 @@ export function LocationDrawer({
                             {a.category || '—'}
                           </td>
                           <td className="px-4 py-2.5 text-xs font-medium text-slate-800 dark:text-slate-200">
-                            {a.employeeId ? (
+                            {a.receivedById || a.employeeId ? (
                               <button
                                 type="button"
-                                onClick={() => openEmployeeModal(a.employeeId)}
+                                onClick={() => openEmployeeModal(a.receivedById || a.employeeId)}
                                 className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer text-left"
                               >
-                                {getEmployeeName(a.employeeId)}
+                                {getEmployeeName(a.receivedById || a.employeeId)}
                               </button>
                             ) : (
                               '—'
