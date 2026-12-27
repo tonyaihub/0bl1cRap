@@ -49,7 +49,6 @@ const MATRIX_MODULES: Array<{ key: ModuleKey; label: string; group: string }> = 
   { key: 'Dictionaries', label: 'Довідники', group: 'Адміністрування' },
   { key: 'UsersRoles', label: 'Користувачі та ролі', group: 'Адміністрування' },
   { key: 'RolePermissions', label: 'Матриця прав', group: 'Адміністрування' },
-  { key: 'AuditLog', label: 'Журнал змін', group: 'Адміністрування' },
   { key: 'AdminPanel', label: 'Адмін-панель', group: 'Адміністрування' },
 ];
 
@@ -1222,7 +1221,7 @@ function UsersRolesTab({
         title="Видалити користувача?"
         message={
           deleteTarget
-            ? `Користувача «${formatShortName(deleteTarget.fullName)}» та його роль доступу буде видалено без можливості відновлення. Копія збережеться в журналі змін.`
+            ? `Користувача «${formatShortName(deleteTarget.fullName)}» та його роль доступу буде видалено без можливості відновлення.`
             : ''
         }
         confirmLabel="Видалити"
@@ -1453,7 +1452,7 @@ function LocationsTab({
         title="Видалити локацію?"
         message={
           deleteTarget
-            ? `Локацію «${deleteTarget.name}» буде видалено зі списку. Історія попередніх відміток збережеться в журналі змін.`
+            ? `Локацію «${deleteTarget.name}» буде видалено зі списку.`
             : ''
         }
         confirmLabel="Видалити"
@@ -2569,7 +2568,6 @@ const DB_COLLECTION_LABELS: Array<{ key: keyof ReturnType<typeof useApp>['db']; 
   { key: 'DailyLogs', label: 'Щоденні відмітки (DailyLogs)' },
   { key: 'Dictionaries', label: 'Довідники (Dictionaries)' },
   { key: 'RolePermissions', label: 'Матриця прав (RolePermissions)' },
-  { key: 'AuditLog', label: 'Журнал змін (AuditLog)' },
 ];
 
 function DatabaseTab({

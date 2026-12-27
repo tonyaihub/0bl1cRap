@@ -184,8 +184,8 @@ export function DashboardView() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="secondary" size="sm" onClick={() => setActiveRoute('checkin')}>
-            Відкрити відмітку за сьогодні
+          <Button variant="primary" size="sm" className="h-11 sm:h-10" onClick={() => setActiveRoute('checkin')}>
+            Відмітитись
           </Button>
         </div>
       </div>
@@ -338,7 +338,7 @@ export function DashboardView() {
                     {st.names.length > 0 ? (
                       <AvatarStack names={st.names} max={3} />
                     ) : (
-                      <span className="text-xs text-slate-400 dark:text-slate-500">Немає відміток</span>
+                      <span className="text-xs text-slate-400 dark:text-slate-500">Немає залучених</span>
                     )}
                   </div>
                 </Card>

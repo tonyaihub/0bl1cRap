@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Plus, Search, RotateCcw, Pencil, Trash2, MapPin } from 'lucide-react';
+import { Plus, Search, RotateCcw, Trash2, MapPin } from 'lucide-react';
 import { Asset, AssetCondition, AssetStatus } from '../../core/types';
 import { useApp } from '../../core/appContext';
 import { Button, Card, ConfirmDialog, Field, Input, Modal, Select, StatusTag } from '../../core/ui';
@@ -171,26 +171,27 @@ export function AssetsView() {
         ) : (
           <div className="divide-y divide-slate-200 dark:divide-slate-800">
             {filtered.map((a) => (
-              <div key={a.id} className="space-y-2 px-3 py-2.5 sm:px-4 sm:py-3.5">
+              <div
+                key={a.id}
+                onClick={() => ((perm.canEdit || perm.canArchive) ? openEdit(a) : undefined)}
+                className={
+                  'space-y-2 px-3 py-2.5 sm:px-4 sm:py-3.5' +
+                  ((perm.canEdit || perm.canArchive) ? ' cursor-pointer active:bg-slate-50 dark:active:bg-slate-800/40' : '')
+                }
+              >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
                       {a.assetName}
                     </div>
                     <div className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-                      <span className="font-mono">{a.serialNumber || '—'}</span> · {a.category}
+                      {a.category}
                     </div>
                   </div>
                   <StatusTag tone={STATUS_META[a.status].tone}>{STATUS_META[a.status].label}</StatusTag>
                 </div>
 
                 <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs text-slate-600 dark:text-slate-400">
-                  <div className="truncate">
-                    <span className="text-slate-500 dark:text-slate-500">Видав: </span>
-                    <span className="font-medium text-slate-800 dark:text-slate-200">
-                      {a.issuedById ? getEmployeeName(a.issuedById) : '—'}
-                    </span>
-                  </div>
                   <div className="truncate">
                     <span className="text-slate-500 dark:text-slate-500">Прийняв: </span>
                     <span className="font-medium text-slate-800 dark:text-slate-200">
@@ -201,34 +202,15 @@ export function AssetsView() {
                     <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                     <span className="truncate">{a.locationId ? getLocationName(a.locationId) : '—'}</span>
                   </div>
-                  <div className="tabular-nums">
+                  <div className="col-span-2 tabular-nums">
                     {formatDateRu(a.assignedAt)} → {a.returnedAt ? formatDateRu(a.returnedAt) : '—'}
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 pt-1">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-xs text-slate-500 dark:text-slate-400">
                     Стан: {COND_LABELS[a.condition]}
                   </span>
-                  {(perm.canEdit || perm.canArchive) && (
-                    <div className="flex items-center gap-1">
-                      {perm.canEdit && a.status === 'assigned' && (
-                        <Button variant="ghost" size="sm" onClick={() => markReturned(a)} title="Позначити повернення" aria-label="Позначити повернення">
-                          <RotateCcw className="h-4 w-4" />
-                        </Button>
-                      )}
-                      {perm.canEdit && (
-                        <Button variant="ghost" size="sm" onClick={() => openEdit(a)} title="Редагувати" aria-label="Редагувати">
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                      )}
-                      {perm.canArchive && (
-                        <Button variant="ghost" size="sm" onClick={() => setDeleteTarget(a)} title="Видалити" aria-label="Видалити">
-                          <Trash2 className="h-4 w-4 text-rose-500" />
-                        </Button>
-                      )}
-                    </div>
-                  )}
                 </div>
               </div>
             ))}
@@ -241,38 +223,29 @@ export function AssetsView() {
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-500 dark:text-slate-400">
               <tr>
-                <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Найменування / S/N</th>
+                <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Найменування</th>
                 <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Категорія</th>
-                <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Видав</th>
                 <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Прийняв</th>
                 <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Локація</th>
                 <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Видано / Повернуто</th>
                 <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Стан</th>
                 <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Статус</th>
-                {(perm.canEdit || perm.canArchive) && <th className="px-3 py-2 sm:px-4 sm:py-3 text-right font-medium">Дії</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
               {filtered.map((a) => (
-                <tr key={a.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/35">
+                <tr
+                  key={a.id}
+                  onClick={() => ((perm.canEdit || perm.canArchive) ? openEdit(a) : undefined)}
+                  className={
+                    'hover:bg-slate-50 dark:hover:bg-slate-800/35' +
+                    ((perm.canEdit || perm.canArchive) ? ' cursor-pointer' : '')
+                  }
+                >
                   <td className="px-3 py-2 sm:px-4 sm:py-3">
                     <div className="font-semibold text-slate-900 dark:text-slate-100">{a.assetName}</div>
-                    <div className="text-xs font-mono text-slate-500">{a.serialNumber || '—'}</div>
                   </td>
                   <td className="px-3 py-2 sm:px-4 sm:py-3 text-xs text-slate-600 dark:text-slate-300">{a.category}</td>
-                  <td className="px-3 py-2 sm:px-4 sm:py-3 text-xs font-medium text-slate-800 dark:text-slate-200">
-                    {a.issuedById ? (
-                      <button
-                        type="button"
-                        onClick={() => openEmployeeModal(a.issuedById ?? '')}
-                        className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer text-left"
-                      >
-                        {getEmployeeName(a.issuedById)}
-                      </button>
-                    ) : (
-                      '—'
-                    )}
-                  </td>
                   <td className="px-3 py-2 sm:px-4 sm:py-3 text-xs font-medium text-slate-800 dark:text-slate-200">
                     {a.receivedById || a.employeeId ? (
                       <button
@@ -303,27 +276,6 @@ export function AssetsView() {
                   <td className="px-3 py-2 sm:px-4 sm:py-3">
                     <StatusTag tone={STATUS_META[a.status].tone}>{STATUS_META[a.status].label}</StatusTag>
                   </td>
-                  {(perm.canEdit || perm.canArchive) && (
-                    <td className="px-3 py-2 sm:px-4 sm:py-3 text-right">
-                      <div className="inline-flex items-center gap-1">
-                        {perm.canEdit && a.status === 'assigned' && (
-                          <Button variant="ghost" size="sm" onClick={() => markReturned(a)} title="Позначити повернення">
-                            <RotateCcw className="h-3.5 w-3.5" />
-                          </Button>
-                        )}
-                        {perm.canEdit && (
-                          <Button variant="ghost" size="sm" onClick={() => openEdit(a)} title="Редагувати">
-                            <Pencil className="h-3.5 w-3.5" />
-                          </Button>
-                        )}
-                        {perm.canArchive && (
-                          <Button variant="ghost" size="sm" onClick={() => setDeleteTarget(a)} title="Видалити">
-                            <Trash2 className="h-3.5 w-3.5 text-rose-500" />
-                          </Button>
-                        )}
-                      </div>
-                    </td>
-                  )}
                 </tr>
               ))}
             </tbody>
@@ -331,7 +283,7 @@ export function AssetsView() {
         </div>
       </Card>
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Редагувати актив' : 'Видати майно'}>
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Картка видачі майна' : 'Видати майно'}>
         <form onSubmit={handleSave} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="sm:col-span-2">
@@ -409,7 +361,21 @@ export function AssetsView() {
             </Field>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <div>
+            <div className="flex flex-wrap items-center gap-2">
+              {editing && perm.canEdit && editing.status === 'assigned' && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    markReturned(editing);
+                    setModalOpen(false);
+                  }}
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Позначити повернення
+                </Button>
+              )}
               {editing && perm.canArchive && (
                 <Button
                   type="button"
@@ -442,7 +408,7 @@ export function AssetsView() {
         title="Видалити актив?"
         message={
           deleteTarget
-            ? `Запис «${deleteTarget.assetName}»${deleteTarget.serialNumber ? ` (S/N: ${deleteTarget.serialNumber})` : ''} буде видалено. Копія збережеться в журналі змін.`
+            ? `Запис «${deleteTarget.assetName}»${deleteTarget.serialNumber ? ` (S/N: ${deleteTarget.serialNumber})` : ''} буде видалено.`
             : ''
         }
         confirmLabel="Видалити"

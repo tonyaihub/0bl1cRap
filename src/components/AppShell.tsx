@@ -53,7 +53,6 @@ const SHORT_NAV: Record<string, Record<string, string>> = {
     shifts: 'Графік',
     assets: 'Майно',
     vacations: 'Відпустки',
-    audit: 'Журнал',
     admin: 'Адмін',
     settings: 'Налашт.',
   },
@@ -64,7 +63,6 @@ const SHORT_NAV: Record<string, Record<string, string>> = {
     shifts: 'График',
     assets: 'Имущество',
     vacations: 'Отпуска',
-    audit: 'Журнал',
     admin: 'Админ',
     settings: 'Настройки',
   },
@@ -75,7 +73,6 @@ const SHORT_NAV: Record<string, Record<string, string>> = {
     shifts: 'Schedule',
     assets: 'Assets',
     vacations: 'Vacations',
-    audit: 'Audit',
     admin: 'Admin',
     settings: 'Settings',
   },
@@ -116,11 +113,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (m.id === 'dashboard' || m.id === 'settings') return true;
     return m.permissions.some((p) => can(p).canView);
   });
-
-  const currentModule = visibleModules.find((m) => m.route === activeRoute);
-  const currentTitle = currentModule
-    ? t(settings.locale, currentModule.nameKey, currentModule.defaultName)
-    : t(settings.locale, 'appName');
 
   const navLabel = (mod: (typeof visibleModules)[number]) =>
     SHORT_NAV[settings.locale]?.[mod.id] ??
@@ -301,9 +293,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </button>
 
           <div className="flex min-w-0 flex-1 items-center gap-3">
-            <span className="truncate font-display text-[15px] font-bold text-slate-900 dark:text-slate-100 lg:hidden">
-              {currentTitle}
-            </span>
             <span className="hidden lg:inline-flex" title={statusTitle}>
               {renderDbIndicator()}
             </span>

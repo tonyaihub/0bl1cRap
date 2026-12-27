@@ -10,7 +10,6 @@ import { EmployeesView } from './modules/employees/EmployeesView';
 import { ShiftsView } from './modules/shifts/ShiftsView';
 import { AssetsView } from './modules/assets/AssetsView';
 import { VacationsView } from './modules/vacations/VacationsView';
-import { AuditLogView } from './modules/audit/AuditLogView';
 import { AdminView } from './modules/admin/AdminView';
 import { SettingsView } from './modules/settings/SettingsView';
 
@@ -46,8 +45,6 @@ function ModuleRouter() {
         return settings.enabledModules.assets !== false ? <AssetsView /> : <DashboardView />;
       case 'vacations':
         return settings.enabledModules.vacations !== false ? <VacationsView /> : <DashboardView />;
-      case 'audit':
-        return settings.enabledModules.audit !== false ? <AuditLogView /> : <DashboardView />;
       case 'admin':
         return settings.enabledModules.admin !== false ? <AdminView /> : <DashboardView />;
       case 'settings':

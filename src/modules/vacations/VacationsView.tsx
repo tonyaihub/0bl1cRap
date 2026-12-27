@@ -428,42 +428,48 @@ export function VacationsView() {
       </div>
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-        <Card className="p-3 sm:p-4" onClick={() => setKpiModal('active')}>
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-            <span>Зараз у відпустці</span>
-            <Palmtree className="h-4 w-4 text-emerald-500" />
+      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 sm:gap-2">
+        <Card className="px-2.5 py-2 sm:py-2.5" onClick={() => setKpiModal('active')}>
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="truncate text-[11px] text-slate-500 dark:text-slate-400 sm:text-xs">Зараз у відпустці</span>
+            <span className="flex shrink-0 items-center gap-1.5">
+              <span className="text-lg leading-none font-bold tabular-nums text-emerald-600 dark:text-emerald-400 sm:text-xl">{kpis.active}</span>
+              <Palmtree className="h-4 w-4 shrink-0 text-emerald-500 sm:h-3.5 sm:w-3.5" />
+            </span>
           </div>
-          <div className="mt-2 text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{kpis.active}</div>
         </Card>
-        <Card className="p-3 sm:p-4" onClick={() => setKpiModal('upcoming')}>
-          <div className="text-xs text-slate-500 dark:text-slate-400">Заплановано</div>
-          <div className="mt-2 text-2xl font-bold tabular-nums text-indigo-600 dark:text-indigo-400">{kpis.upcoming}</div>
-        </Card>
-        <Card className="p-3 sm:p-4" onClick={() => setKpiModal('nearest')}>
-          <div className="text-xs text-slate-500 dark:text-slate-400">
-            {kpis.nearestReturn ? 'Найближчий вихід' : 'Найближчий старт'}
+        <Card className="px-2.5 py-2 sm:py-2.5" onClick={() => setKpiModal('upcoming')}>
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="truncate text-[11px] text-slate-500 dark:text-slate-400 sm:text-xs">Заплановано</span>
+            <span className="text-lg leading-none font-bold tabular-nums text-indigo-600 dark:text-indigo-400 sm:text-xl">{kpis.upcoming}</span>
           </div>
-          <div className="mt-2 text-xl font-bold tabular-nums text-slate-900 dark:text-slate-100">
-            {kpis.nearestReturn
-              ? formatDateRu(kpis.nearestReturn)
-              : kpis.nextStart
-                ? formatDateRu(kpis.nextStart)
-                : '—'}
+        </Card>
+        <Card className="col-span-2 px-2.5 py-2 sm:col-span-1 sm:py-2.5" onClick={() => setKpiModal('nearest')}>
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="truncate text-[11px] text-slate-500 dark:text-slate-400 sm:text-xs">
+              {kpis.nearestReturn ? 'Найближчий вихід' : 'Найближчий старт'}
+            </span>
+            <span className="shrink-0 text-sm leading-none font-bold tabular-nums text-slate-900 dark:text-slate-100 sm:text-base">
+              {kpis.nearestReturn
+                ? formatDateRu(kpis.nearestReturn)
+                : kpis.nextStart
+                  ? formatDateRu(kpis.nextStart)
+                  : '—'}
+            </span>
           </div>
         </Card>
       </div>
 
       {/* Currently on vacation strip */}
       {currentVacations.length > 0 && (
-        <section className="space-y-2.5">
+        <section className="space-y-1.5 sm:space-y-2.5">
           <div className="flex items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-emerald-500" />
             <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
               Зараз у відпустці ({currentVacations.length})
             </h2>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-1.5 sm:gap-3">
             {currentVacations.map(({ record: v }) => {
               const emp = employeesMap.get(v.employeeId);
               const name = emp?.fullName ?? '—';
@@ -472,7 +478,7 @@ export function VacationsView() {
                 <Card
                   key={v.id}
                   onClick={perm.canEdit ? () => openEdit(v) : undefined}
-                  className="p-3 sm:p-4 border-emerald-500/30 bg-emerald-500/[0.04] dark:bg-emerald-500/[0.06]"
+                  className="p-2.5 sm:p-4 border-emerald-500/30 bg-emerald-500/[0.04] dark:bg-emerald-500/[0.06]"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <button
@@ -497,7 +503,7 @@ export function VacationsView() {
                       {daysLeft === 0 ? 'Останній день' : `Залишилось ${daysLeft + 1} дн.`}
                     </StatusTag>
                   </div>
-                  <div className="mt-3 flex items-center justify-between text-xs border-t border-emerald-500/15 pt-2.5">
+                  <div className="mt-2 flex items-center justify-between text-xs border-t border-emerald-500/15 pt-2 sm:mt-3 sm:pt-2.5">
                     <span className="tabular-nums font-medium text-slate-700 dark:text-slate-300">
                       {formatDateRu(v.startDate)} — {formatDateRu(v.endDate)}
                     </span>
@@ -511,8 +517,8 @@ export function VacationsView() {
       )}
 
       {/* Filters & View Switch */}
-      <Card className="p-3 space-y-2.5 sm:p-4 sm:space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <Card className="p-2.5 space-y-2 sm:p-4 sm:space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
             <Input
@@ -572,7 +578,7 @@ export function VacationsView() {
       {viewMode === 'timeline' ? (
         <Card className="overflow-hidden">
           {/* Timeline toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 px-3 py-2 sm:px-4 sm:py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 px-2.5 py-1.5 sm:gap-3 sm:px-4 sm:py-3">
             <div className="flex items-center gap-2">
               <Button
                 variant="secondary"

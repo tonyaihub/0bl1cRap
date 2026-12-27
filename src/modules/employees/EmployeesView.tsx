@@ -829,7 +829,7 @@ export function EmployeesView() {
             ? `Видалити співробітника «${formatShortName(confirmArchive[0].fullName)}»?`
             : `Видалити обраних співробітників (${confirmArchive?.length ?? 0})?`
         }
-        message="Записи співробітників та їхні ролі доступу буде видалено без можливості відновлення. Копія збережеться в журналі змін."
+        message="Записи співробітників та їхні ролі доступу буде видалено без можливості відновлення."
         confirmLabel="Видалити"
         danger
         onConfirm={confirmBulkDelete}

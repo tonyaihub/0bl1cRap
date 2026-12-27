@@ -22,7 +22,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
     shifts: true,
     assets: true,
     vacations: true,
-    audit: true,
     admin: true,
     settings: true,
   },
