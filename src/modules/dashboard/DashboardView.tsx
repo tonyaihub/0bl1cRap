@@ -10,6 +10,7 @@ import {
   UserMinus,
   Users,
   Palmtree,
+  Plus,
 } from 'lucide-react';
 import { useApp } from '../../core/appContext';
 import { canAccessEmployeeByScope } from '../../core/permissions';
@@ -102,6 +103,16 @@ export function DashboardView() {
     [db.Locations]
   );
 
+  // Sort: locations with assigned employees first, unused (НЕ ЗАДІЯНА) after
+  const sortedLocations = useMemo(() => {
+    return [...filteredLocations].sort((a, b) => {
+      const aActive = (locationStats.get(a.id)?.names.length ?? 0) > 0 ? 0 : 1;
+      const bActive = (locationStats.get(b.id)?.names.length ?? 0) > 0 ? 0 : 1;
+      if (aActive !== bActive) return aActive - bActive;
+      return 0;
+    });
+  }, [filteredLocations, locationStats]);
+
   // Unassigned employees calculation (Section 12)
   const unassignedData = useMemo(() => {
     const activePool = visibleEmployees.filter((e) => e.status !== 'dismissed' && e.status !== 'inactive');
@@ -185,6 +196,7 @@ export function DashboardView() {
         </div>
         <div className="flex items-center gap-2">
           <Button variant="primary" size="sm" className="h-11 sm:h-10" onClick={() => setActiveRoute('checkin')}>
+            <Plus className="h-4 w-4" />
             Відмітитись
           </Button>
         </div>
@@ -312,7 +324,7 @@ export function DashboardView() {
         {/* Cards Grid / List */}
         {locView === 'grid' ? (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-1.5 sm:gap-3">
-            {filteredLocations.map((loc) => {
+            {sortedLocations.map((loc) => {
               const st = locationStats.get(loc.id) ?? { empIds: new Set(), names: [] };
               return (
                 <Card
@@ -357,7 +369,7 @@ export function DashboardView() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                {filteredLocations.map((loc) => {
+                {sortedLocations.map((loc) => {
                   const st = locationStats.get(loc.id) ?? { empIds: new Set(), names: [] };
                   return (
                     <tr
