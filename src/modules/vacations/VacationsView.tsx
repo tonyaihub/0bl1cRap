@@ -1,6 +1,3 @@
-Вот полный файл. Замените им содержимое `src/modules/vacations/VacationsView.tsx` в ai.studio. Это рабочая версия из истории репозитория: проверка типов и сборка проходят.
-
-```tsx
 import React, { useMemo, useState } from 'react';
 import {
   CalendarRange,
@@ -1258,4 +1255,3 @@ export function VacationsView() {
     </div>
   );
 }
-```
