@@ -9,7 +9,6 @@ import {
   History,
   ShieldCheck,
   Settings,
-  Search,
   Plus,
   RefreshCw,
   Sun,
@@ -177,14 +176,37 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <span className="whitespace-nowrap font-display text-lg font-extrabold tracking-tight text-slate-900 dark:text-slate-100">
           {t(settings.locale, 'appName')}
         </span>
-        <button
-          type="button"
-          onClick={() => setMobileMenuOpen(false)}
-          className="grid h-10 w-10 place-items-center rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 lg:hidden"
-          aria-label="Закрити меню"
-        >
-          <X className="h-5 w-5" />
-        </button>
+        <div className="flex items-center gap-1.5">
+          <Button
+            variant="primary"
+            size="sm"
+            className="h-9 w-9 p-0"
+            onClick={() => {
+              setQuickOpen(true);
+              setMobileMenuOpen(false);
+            }}
+            aria-label={t(settings.locale, 'quickCreate')}
+          >
+            <Plus className="h-4 w-4" />
+          </Button>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            title={settings.theme === 'dark' ? 'Перемкнути на світлу тему' : 'Перемкнути на темну тему'}
+            className="grid h-9 w-9 place-items-center rounded-xl text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+            aria-label="Перемкнути тему"
+          >
+            {settings.theme === 'dark' ? <Sun className="h-[18px] w-[18px] text-amber-400" /> : <Moon className="h-[18px] w-[18px] text-indigo-600" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(false)}
+            className="grid h-9 w-9 place-items-center rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 lg:hidden"
+            aria-label="Закрити меню"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
       </div>
 
       <nav className="no-scrollbar flex-1 overflow-y-auto px-3 py-3">
@@ -214,6 +236,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           })}
         </div>
       </nav>
+
+      {/* DB status & refresh (moved from header) */}
+      <div className="shrink-0 px-3 pb-2 pt-1">
+        <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-800/50">
+          <span className="min-w-0 flex-1">{renderDbIndicator()}</span>
+          <button
+            type="button"
+            onClick={() => void refreshFromDb()}
+            title="Оновити дані з бази Firestore"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+            aria-label="Оновити з БД"
+          >
+            <RefreshCw
+              className={cn(
+                'h-[18px] w-[18px]',
+                (firestoreStatus === 'loading' || firestoreStatus === 'saving') && 'animate-spin'
+              )}
+            />
+          </button>
+        </div>
+      </div>
 
       {/* Profile & logout footer */}
       <div className="shrink-0 space-y-2 border-t border-slate-200 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-slate-800">
@@ -292,70 +335,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Menu className="h-5 w-5" />
           </button>
 
-          <div className="flex min-w-0 flex-1 items-center gap-3">
-            <span className="hidden lg:inline-flex" title={statusTitle}>
-              {renderDbIndicator()}
-            </span>
-            <button
-              type="button"
-              onClick={() => setSearchOpen(true)}
-              className="hidden w-64 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-500 transition-colors hover:border-slate-300 dark:border-slate-700/80 dark:bg-slate-900 dark:text-slate-400 dark:hover:border-slate-600 xl:flex xl:w-80"
-            >
-              <Search className="h-4 w-4 shrink-0" />
-              <span className="truncate">{t(settings.locale, 'searchPlaceholder')}</span>
-            </button>
-          </div>
+          <div className="flex min-w-0 flex-1 items-center gap-3" />
 
           <div className="flex shrink-0 items-center gap-0.5 sm:gap-2">
             <span
               className={cn('mx-1 inline-flex h-2 w-2 rounded-full lg:hidden', statusDotClass)}
               title={statusTitle}
             />
-
-            <button
-              type="button"
-              onClick={() => setSearchOpen(true)}
-              className="grid h-11 w-11 cursor-pointer place-items-center rounded-xl text-slate-600 transition-colors hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 xl:hidden"
-              aria-label="Пошук"
-            >
-              <Search className="h-5 w-5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void refreshFromDb()}
-              title="Оновити дані з бази Firestore"
-              className="grid h-11 w-11 cursor-pointer place-items-center rounded-xl text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100 sm:h-10 sm:w-10"
-              aria-label="Оновити з БД"
-            >
-              <RefreshCw
-                className={cn(
-                  'h-[18px] w-[18px]',
-                  (firestoreStatus === 'loading' || firestoreStatus === 'saving') && 'animate-spin'
-                )}
-              />
-            </button>
-
-            <button
-              type="button"
-              onClick={toggleTheme}
-              title={settings.theme === 'dark' ? 'Перемкнути на світлу тему' : 'Перемкнути на темну тему'}
-              className="hidden h-10 w-10 cursor-pointer place-items-center rounded-xl text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100 lg:grid"
-              aria-label="Перемкнути тему"
-            >
-              {settings.theme === 'dark' ? <Sun className="h-[18px] w-[18px] text-amber-400" /> : <Moon className="h-[18px] w-[18px] text-indigo-600" />}
-            </button>
-
-            <Button
-              variant="primary"
-              size="sm"
-              className="h-11 px-3 sm:h-10 sm:px-4"
-              onClick={() => setQuickOpen(true)}
-              aria-label={t(settings.locale, 'quickCreate')}
-            >
-              <Plus className="h-5 w-5 sm:h-4 sm:w-4" />
-              <span className="hidden sm:inline">{t(settings.locale, 'quickCreate')}</span>
-            </Button>
           </div>
         </header>
 

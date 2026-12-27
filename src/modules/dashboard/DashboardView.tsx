@@ -425,10 +425,7 @@ export function DashboardView() {
               className="min-w-[120px] flex-1 sm:w-40 sm:flex-none"
               aria-label="Дата для розрахунку незалучених"
             />
-            <div className="flex shrink-0 items-center justify-between gap-2 sm:justify-start sm:gap-3">
-              <span className="text-lg font-bold tabular-nums text-amber-600 dark:text-amber-400 sm:text-xl">
-                {unassignedData.rows.length}
-              </span>
+            <div className="flex shrink-0 items-center justify-end gap-2 sm:justify-start sm:gap-3">
               <Button variant="primary" size="sm" onClick={() => setUnassignedOpen(true)}>
                 Відкрити список
                 <ArrowRight className="h-4 w-4" />
