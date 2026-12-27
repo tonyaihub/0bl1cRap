@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Clock, MapPin, Pencil, Trash2 } from 'lucide-react';
+import { CheckCircle2, Clock, Pencil, Trash2 } from 'lucide-react';
 import { DailyLog } from '../../core/types';
 import { useApp } from '../../core/appContext';
 import { canAccessEmployeeByScope } from '../../core/permissions';
 import { buildShiftFromDailyLog } from '../../core/shiftSync';
 import { Avatar, Button, Card, ConfirmDialog, EmptyState, Field, Input, Select, StatusTag, Textarea } from '../../core/ui';
-import { ACTION_COLOR_STYLES, calcHoursBetween, cn, formatDateRu, formatShortName, nowIso, parseCsvIds, todayIso, uid } from '../../core/utils';
+import { calcHoursBetween, formatDateRu, formatShortName, nowIso, parseCsvIds, todayIso, uid } from '../../core/utils';
 
 export function CheckInView() {
   const { db, session, can, upsertRecord, deleteRecord, pushToast, getEmployeeName, getLocationName, getActionName, openEmployeeModal } = useApp();
@@ -62,7 +62,7 @@ export function CheckInView() {
     }
 
     const hours = calcHoursBetween(startTime, endTime) || 8;
-    const empId = perm.canEdit && targetEmployeeId ? targetEmployeeId : session.employeeId;
+    const empId = session.employeeId;
 
     const record: DailyLog = editingLog
       ? {
@@ -189,66 +189,29 @@ export function CheckInView() {
             <EmptyState title="Недостатньо прав" description="Ваша роль не дозволяє створювати щоденні відмітки." />
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
-              {perm.canEdit && perm.scope !== 'own' && !editingLog && (
-                <Field label="Співробітник">
-                  <Select value={targetEmployeeId} onChange={(e) => setTargetEmployeeId(e.target.value)}>
-                    {db.Employees.filter((e) => !e.isArchived && e.status !== 'dismissed').map((e) => (
-                      <option key={e.id} value={e.id}>
-                        {formatShortName(e.fullName)}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-              )}
-
-              <div>
-                <div className="mb-2 text-xs font-medium text-slate-600 dark:text-slate-300">Локація *</div>
+              <Field label="Локація" required>
                 {myLocations.length === 0 ? (
                   <p className="text-sm text-amber-500">Немає активних доступних локацій.</p>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <Select value={activeLocId} onChange={(e) => setSelectedLocId(e.target.value)}>
                     {myLocations.map((loc) => (
-                      <button
-                        key={loc.id}
-                        type="button"
-                        onClick={() => setSelectedLocId(loc.id)}
-                        className={cn(
-                          'flex items-start gap-2 rounded-lg border px-3 py-2.5 text-left transition-colors cursor-pointer min-h-[44px]',
-                          activeLocId === loc.id
-                            ? 'border-indigo-500 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300'
-                            : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700'
-                        )}
-                      >
-                        <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
-                        <div className="min-w-0">
-                          <div className="text-xs font-semibold truncate">{loc.name}</div>
-                        </div>
-                      </button>
+                      <option key={loc.id} value={loc.id}>
+                        {loc.name}
+                      </option>
                     ))}
-                  </div>
+                  </Select>
                 )}
-              </div>
+              </Field>
 
-              <div>
-                <div className="mb-2 text-xs font-medium text-slate-600 dark:text-slate-300">Дія / вид робіт *</div>
-                <div className="flex flex-wrap gap-2">
+              <Field label="Дія / вид робіт" required>
+                <Select value={activeActionId} onChange={(e) => setSelectedActionId(e.target.value)}>
                   {availableActions.map((act) => (
-                    <button
-                      key={act.id}
-                      type="button"
-                      onClick={() => setSelectedActionId(act.id)}
-                      className={cn(
-                        'rounded-lg border px-3 py-2 text-xs font-medium transition-colors cursor-pointer min-h-[40px]',
-                        activeActionId === act.id
-                          ? ACTION_COLOR_STYLES[act.color] ?? ACTION_COLOR_STYLES.indigo
-                          : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-                      )}
-                    >
+                    <option key={act.id} value={act.id}>
                       {act.name}
-                    </button>
+                    </option>
                   ))}
-                </div>
-              </div>
+                </Select>
+              </Field>
 
               <div className="grid grid-cols-3 gap-2 sm:gap-3">
                 <Field label="Початок">
