@@ -5,7 +5,7 @@ import { cn, getAvatarTone, getInitials } from './utils';
 interface ModalProps {
   open: boolean;
   onClose: () => void;
-  title: string;
+  title?: React.ReactNode;
   subtitle?: string;
   size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl';
   children: React.ReactNode;
@@ -49,7 +49,9 @@ export function Modal({ open, onClose, title, subtitle, size = 'md', children, f
       >
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 dark:border-slate-800 px-6 py-4">
           <div className="min-w-0">
-            <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 truncate">{title}</h3>
+            {title && (
+              <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 truncate">{title}</h3>
+            )}
             {subtitle && <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>}
           </div>
           <button

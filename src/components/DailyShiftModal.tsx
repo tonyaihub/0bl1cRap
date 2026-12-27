@@ -6,6 +6,16 @@ import { getLatestDailyLogsByEmpDate } from '../core/shiftSync';
 import { Button, Field, Input, Modal, Select } from '../core/ui';
 import { addDaysIso, formatDateRu, formatShortName, nowIso, parseCsvIds, todayIso, uid } from '../core/utils';
 
+function formatNameWithInitial(fullName: string | undefined | null): string {
+  if (!fullName) return '—';
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '—';
+  if (parts.length === 1) return parts[0];
+  const surname = parts[0];
+  const name = parts[1];
+  return `${name} ${surname[0].toUpperCase()}.`;
+}
+
 export function DailyShiftModal({
   open,
   onDone,
@@ -54,6 +64,11 @@ export function DailyShiftModal({
       return allowed.includes(l.id);
     });
   }, [db.Locations, session.allowedLocationIds]);
+
+  const targetEmployee = useMemo(
+    () => db.Employees.find((e) => e.id === targetEmployeeId) ?? null,
+    [db.Employees, targetEmployeeId]
+  );
 
   const latestLogsMap = useMemo(() => getLatestDailyLogsByEmpDate(db.DailyLogs), [db.DailyLogs]);
 
@@ -234,18 +249,23 @@ export function DailyShiftModal({
     <Modal
       open={open}
       onClose={onDone}
-      title="Зайнятість на сьогодні"
-      subtitle={formatShortName(session.fullName)}
+      title={
+        <span className="flex flex-wrap items-baseline gap-2">
+          <span className="truncate">
+            {formatNameWithInitial(targetEmployee?.fullName ?? session.fullName)}
+          </span>
+          {targetEmployee?.callsign?.trim() && (
+            <span className="text-sm font-medium text-slate-500 dark:text-slate-400">
+              [ {targetEmployee.callsign.trim()} ]
+            </span>
+          )}
+        </span>
+      }
       size="md"
     >
       <form onSubmit={handleSave} className="space-y-4">
-        <div className="flex items-start gap-3 rounded-xl border border-indigo-500/25 bg-indigo-500/5 p-3 text-xs text-slate-700 dark:text-slate-300">
-          <CalendarCheck2 className="mt-0.5 h-4 w-4 shrink-0 text-indigo-500" />
-          <span>
-            {existingShift
-              ? `На ${formatDateRu(selectedDate)} вже є запис. Ви можете підтвердити або змінити локацію та вид дії.`
-              : 'Вкажіть дату, за потреби оберіть локацію та вид виконуваної дії — дані одразу відобразяться в графіку та на дашборді.'}
-          </span>
+        <div className="text-base font-semibold text-slate-900 dark:text-slate-100">
+          Зайнятість на сьогодні
         </div>
 
         {!hasOwnEmployee && isAdmin && activeEmployees.length > 0 && (
@@ -263,6 +283,43 @@ export function DailyShiftModal({
             </Select>
           </Field>
         )}
+
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Вид виконуваної дії" required>
+            <Select
+              value={selectedActionId}
+              onChange={(e) => setSelectedActionId(e.target.value)}
+              required
+            >
+              <option value="" disabled>
+                Оберіть дію...
+              </option>
+              {activeActions.map((act) => (
+                <option key={act.id} value={act.id}>
+                  {act.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+
+          <Field label="Локація">
+            <div className="relative">
+              <MapPin className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+              <Select
+                value={selectedLocationId}
+                onChange={(e) => setSelectedLocationId(e.target.value)}
+                className="pl-9"
+              >
+                <option value="">Не вказувати</option>
+                {availableLocations.map((loc) => (
+                  <option key={loc.id} value={loc.id}>
+                    {loc.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </Field>
+        </div>
 
         <div className="grid grid-cols-2 gap-3">
           <Field label="Дата початку" required>
@@ -289,40 +346,14 @@ export function DailyShiftModal({
           </Field>
         </div>
 
-        <Field label="Локація">
-          <div className="relative">
-            <MapPin className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-            <Select
-              value={selectedLocationId}
-              onChange={(e) => setSelectedLocationId(e.target.value)}
-              className="pl-9"
-            >
-              <option value="">Не вказувати</option>
-              {availableLocations.map((loc) => (
-                <option key={loc.id} value={loc.id}>
-                  {loc.name}
-                </option>
-              ))}
-            </Select>
-          </div>
-        </Field>
-
-        <Field label="Вид виконуваної дії" required>
-          <Select
-            value={selectedActionId}
-            onChange={(e) => setSelectedActionId(e.target.value)}
-            required
-          >
-            <option value="" disabled>
-              Оберіть дію...
-            </option>
-            {activeActions.map((act) => (
-              <option key={act.id} value={act.id}>
-                {act.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        <div className="flex items-start gap-3 rounded-xl border border-indigo-500/25 bg-indigo-500/5 p-3 text-xs text-slate-700 dark:text-slate-300">
+          <CalendarCheck2 className="mt-0.5 h-4 w-4 shrink-0 text-indigo-500" />
+          <span>
+            {existingShift
+              ? `На ${formatDateRu(selectedDate)} вже є запис. Ви можете підтвердити або змінити локацію та вид дії.`
+              : 'Вкажіть дату, за потреби оберіть локацію та вид виконуваної дії — дані одразу відобразяться в графіку та на дашборді.'}
+          </span>
+        </div>
 
         <div className="flex items-center justify-end gap-2 pt-2">
           <Button type="button" variant="secondary" onClick={onDone}>
