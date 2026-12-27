@@ -207,11 +207,6 @@ export function AssetsView() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs text-slate-500 dark:text-slate-400">
-                    Стан: {COND_LABELS[a.condition]}
-                  </span>
-                </div>
               </div>
             ))}
           </div>
@@ -228,7 +223,6 @@ export function AssetsView() {
                 <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Прийняв</th>
                 <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Локація</th>
                 <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Видано / Повернуто</th>
-                <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Стан</th>
                 <th className="px-3 py-2 sm:px-4 sm:py-3 font-medium">Статус</th>
               </tr>
             </thead>
@@ -272,7 +266,6 @@ export function AssetsView() {
                   <td className="px-3 py-2 sm:px-4 sm:py-3 text-xs tabular-nums text-slate-600 dark:text-slate-400">
                     {formatDateRu(a.assignedAt)} / {a.returnedAt ? formatDateRu(a.returnedAt) : '—'}
                   </td>
-                  <td className="px-3 py-2 sm:px-4 sm:py-3 text-xs text-slate-600 dark:text-slate-300">{COND_LABELS[a.condition]}</td>
                   <td className="px-3 py-2 sm:px-4 sm:py-3">
                     <StatusTag tone={STATUS_META[a.status].tone}>{STATUS_META[a.status].label}</StatusTag>
                   </td>
